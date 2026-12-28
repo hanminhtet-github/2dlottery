@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D Lottery - Live 2D/3D & Lottery Results</title>
+  <style>
+    :root {
+      --primary: #0b344d;
+      --primary-light: #134a6d;
+      --accent: #f8c156;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Myanmar", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* Top Navigation */
+    header {
+      background-color: var(--primary);
+      color: #ffffff;
+      padding: 16px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    }
+
+    .nav-wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #ffffff;
+      text-decoration: none;
+      letter-spacing: 0.5px;
+    }
+
+    .brand span {
+      color: var(--accent);
+    }
+
+    .nav-links a {
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 0.9rem;
+      margin-left: 18px;
+      font-weight: 500;
+    }
+
+    .nav-links a:hover {
+      color: var(--accent);
+    }
+
+    /* Hero Section */
+    .hero {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      color: #ffffff;
+      text-align: center;
+      padding: 64px 20px 56px;
+      border-bottom: 5px solid var(--accent);
+    }
+
+    .hero-inner {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(248, 193, 86, 0.18);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      margin-bottom: 14px;
+      line-height: 1.3;
+    }
+
+    .hero p {
+      font-size: 1.05rem;
+      color: #cbd5e1;
+      margin-bottom: 28px;
+    }
+
+    .cta-btn {
+      display: inline-block;
+      background-color: var(--accent);
+      color: #111827;
+      font-weight: 800;
+      font-size: 1rem;
+      padding: 13px 28px;
+      border-radius: 999px;
+      text-decoration: none;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+      transition: transform 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    .section-title {
+      text-align: center;
+      font-size: 1.5rem;
+      color: var(--primary);
+      font-weight: 800;
+      margin-bottom: 28px;
+    }
+
+    /* Features Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 22px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 12px rgba(11, 52, 77, 0.05);
+    }
+
+    .card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+
+    .card h3 {
+      font-size: 1.08rem;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    /* Lottery Pills */
+    .lottery-strip {
+      background: var(--primary);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 26px 20px;
+      margin-top: 32px;
+      text-align: center;
+    }
+
+    .lottery-strip h3 {
+      color: var(--accent);
+      margin-bottom: 14px;
+      font-size: 1.2rem;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .lot-pill {
+      border: 1.5px solid #ffffff;
+      padding: 8px 20px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    /* Disclaimer Box */
+    .disclaimer {
+      margin-top: 32px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-left: 4px solid #f59e0b;
+      border-radius: 10px;
+      padding: 18px 20px;
+      font-size: 0.9rem;
+      color: #78350f;
+    }
+
+    .disclaimer strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #92400e;
+    }
+
+    /* Footer */
+    footer {
+      background: var(--primary);
+      color: #cbd5e1;
+      text-align: center;
+      padding: 28px 20px;
+      margin-top: 40px;
+      font-size: 0.88rem;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+      margin: 0 10px;
+      font-weight: 600;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    .footer-links {
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .hero h1 {
+        font-size: 1.7rem;
+      }
+      .nav-links {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="nav-wrap">
+      <a href="#" class="brand">2D <span>Lottery</span></a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#lotteries">Lotteries</a>
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="mailto:dooshay.admob@gmail.com">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="badge">Live • Fast • Informational App</div>
+      <h1>2D Lottery</h1>
+      <p>
+        ထိုင်း SET Index အခြေပြု Real-time 2D/3D ရလဒ်များ၊ နေ့စဉ် Modern / Internet / TW မှတ်တမ်းများနှင့် မြန်မာ၊ ထိုင်း၊ စင်ကာပူ ထီပေါက်စဉ်များကို တစ်နေရာတည်းတွင် အချိန်နှင့်တပြေးညီ ကြည့်ရှုနိုင်ပါသည်။
+      </p>
+      <a href="#features" class="cta-btn">အချက်အလက်များ ကြည့်ရန်</a>
+    </div>
+  </section>
+
+  <main class="container">
+    <h2 id="features" class="section-title">အဓိက ပါဝင်သော လုပ်ဆောင်ချက်များ</h2>
+
+    <div class="features-grid">
+      <div class="card">
+        <div class="card-icon">2D</div>
+        <h3>Live 2D &amp; Session Results</h3>
+        <p>
+          12:01 PM နှင့် 04:30 PM ထွက်ဂဏန်းများ၊ SET နှင့် VALUE တန်ဖိုးများကို အချိန်နှင့်တပြေးညီ တိုက်ရိုက် ဖော်ပြပေးပါသည်။
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-icon">MI</div>
+        <h3>Modern, Internet &amp; TW</h3>
+        <p>
+          9:30 AM / 2:00 PM Modern &amp; Internet ဂဏန်းများနှင့် TW (12:03 / 5:03) ရလဒ်များကို တစ်ကွက်တည်းတွင် အလွယ်တကူ ကြည့်နိုင်ပါသည်။
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-icon">3D</div>
+        <h3>2D History &amp; 3D Calendar</h3>
+        <p>
+          ရက်စွဲအလိုက် 2D မှတ်တမ်းဟောင်းများ ရှာဖွေနိုင်သလို နှစ်အလိုက် 3D ထွက်ဂဏန်း ပြက္ခဒိန်ကိုလည်း အပြည့်အစုံ ကြည့်ရှုနိုင်ပါသည်။
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-icon">📅</div>
+        <h3>SET Holidays Notice</h3>
+        <p>
+          ထိုင်းစတော့ဈေးကွက် ပိတ်ရက်များကို App အပေါ်ပိုင်းတွင် ကြိုတင်အသိပေးချက်နှင့်အတူ သီးသန့်စာရင်းဖြင့် စစ်ဆေးနိုင်ပါသည်။
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-icon">🔔</div>
+        <h3>Optional Notifications</h3>
+        <p>
+          12:01 PM, 04:30 PM နှင့် 3D ရလဒ်အသစ် ထွက်ချိန်များတွင် Notification ရယူနိုင်ပြီး Menu မှတစ်ဆင့် အချိန်မရွေး အဖွင့်/အပိတ် လုပ်နိုင်ပါသည်။
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-icon">✓</div>
+        <h3>Multi-Country Lottery Check</h3>
+        <p>
+          မြန်မာအောင်ဘာလေ၊ ထိုင်းထီနှင့် စင်ကာပူ Sweep ထီပေါက်စဉ်များကို ဂဏန်းရိုက်ထည့်၍ တိုက်ရိုက် တိုက်စစ်နိုင်ပါသည်။
+        </p>
+      </div>
+    </div>
+
+    <div id="lotteries" class="lottery-strip">
+      <h3>Supported Lottery Results</h3>
+      <div class="pill-row">
+        <div class="lot-pill">MYANMAR AUNG BAR LAY</div>
+        <div class="lot-pill">THAI GOVERNMENT LOTTERY</div>
+        <div class="lot-pill">SINGAPORE SWEEP</div>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      <strong>Disclaimer (သတင်းအချက်အလက် သက်သက်သာ)</strong>
+      2D Lottery သည် အများပြည်သူ သိရှိပြီးသား အချက်အလက်များကို ကိုးကားကြည့်ရှုနိုင်ရန်အတွက်သာ ဖန်တီးထားသော Informational App ဖြစ်ပါသည်။ ငွေကြေးအလောင်းအစား၊ လောင်းကစားဝန်ဆောင်မှု သို့မဟုတ် ငွေသွင်းငွေထုတ် လုပ်ဆောင်ချက်များ လုံးဝ မပါဝင်ပါ။
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-links">
+      <a href="privacy-policy.html">Privacy Policy</a> |
+      <a href="mailto:dooshay.admob@gmail.com">dooshay.admob@gmail.com</a> |
+      <a href="https://2dlottery.com">2dlottery.com</a>
+    </div>
+    <p>&copy; 2026 2D Lottery. All rights reserved.</p>
+  </footer>
+
+</body>
+</html>
