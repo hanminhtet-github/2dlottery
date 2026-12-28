@@ -1,0 +1,14 @@
+{
+  "base_url": "https://2dlotter.yarzarnaung.com",
+  "live_2d": "/api/api.txt",
+  "history_2d": "/api/2D_History.json",
+  "history_3d": "/api/3D_History.json",
+  "ram": "/AT/ram.php",
+  "calendar_3d_base": "/3D/",
+  "calendar_3d_years": "/3D/years.json",
+  "privacy_policy": "/api/Privacy_Policy.html",
+  "holidays": "/api/holidays.json",
+  "myanmar": "/api/lottery_winners.json",
+  "thai": "/api/thai_lottery_results.json",
+  "singapore": "/api/sg_sweep_results.json"
+}
