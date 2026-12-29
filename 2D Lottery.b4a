@@ -1,0 +1,4265 @@
+﻿Build1=Default,com.twodlottery.app
+Group=Default Group
+Library1=core
+Library2=json
+Library3=okhttputils2
+ManifestCode='This code will be applied to the manifest file during compilation.~\n~'You do not need to modify it in most cases.~\n~'See this link for for more information: https://www.b4x.com/forum/showthread.php?p=78136~\n~AddManifestText(~\n~<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="36"/>~\n~<supports-screens android:largeScreens="true" ~\n~    android:normalScreens="true" ~\n~    android:smallScreens="true" ~\n~    android:resizeable="true"~\n~    android:anyDensity="true"/>)~\n~SetApplicationAttribute(android:icon, "@drawable/icon")~\n~SetApplicationAttribute(android:label, "$LABEL$")~\n~SetApplicationAttribute(android:theme, "@style/LightTheme")~\n~CreateResource(values, colors.xml,~\n~<resources>~\n~    <color name="actionbar">#FF0B344D</color>~\n~    <color name="statusbar">#FF0B344D</color>~\n~    <color name="navigationBar">#FFFFFFFF</color>~\n~</resources>~\n~)~\n~CreateResource(values-v20, theme.xml,~\n~<resources>~\n~    <style name="LightTheme" parent="@android:style/Theme.Material.Light.NoActionBar">~\n~        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>~\n~        <item name="android:colorPrimary">@color/actionbar</item>~\n~        <item name="android:colorPrimaryDark">@color/statusbar</item>~\n~        <item name="android:navigationBarColor">@color/navigationBar</item>~\n~        <item name="android:windowLightStatusBar">false</item>~\n~        <item name="android:statusBarColor">@color/statusbar</item>~\n~    </style>~\n~</resources>~\n~)~\n~'End of default text.~\n~~\n~'OkHttpUtils2 / HttpJob support~\n~AddApplicationText(~\n~  <uses-library android:name="org.apache.http.legacy" android:required="false" />~\n~)~\n~~\n~'Notification Permission (Android 13+)~\n~AddPermission(android.permission.POST_NOTIFICATIONS)~\n~SetApplicationAttribute(android:usesCleartextTraffic, "true")
+Module1=Starter
+NumberOfFiles=0
+NumberOfLibraries=3
+NumberOfModules=1
+Version=14.2
+@EndOfDesignText@
+#Region Module Attributes
+	#FullScreen: False
+	#IncludeTitle: False
+	#ApplicationLabel: 2D Lottery
+	#VersionCode: 1
+	#VersionName: 1.0
+	#SupportedOrientations: portrait
+	#CanInstallToExternalStorage: False
+#End Region
+
+Sub Process_Globals
+	' ==========================================
+	' API Config Link တစ်ခုတည်းသာ ထားရှိသည်
+	' ==========================================
+	Private Const URL_API_CONFIG As String = "https://2dlottery.yarzarnaung.com/api/api.json"
+
+	' api.json မှ ရယူသိမ်းဆည်းမည့် URLs
+	Private URL_LIVE_2D As String
+	Private URL_2D_HISTORY As String
+	Private URL_3D_HISTORY As String
+	Private URL_RAM As String
+	Private URL_3D_CALENDAR_BASE As String
+	Private URL_3D_CALENDAR_YEARS As String
+	Private URL_PRIVACY_POLICY As String
+	Private URL_SET_HOLIDAYS As String
+	Private bApiConfigLoaded As Boolean
+	Private bNoInternetShown As Boolean
+
+	' Lottery Links (api.json မှ ရယူမည် - 3 ခုသာ)
+	Private URL_LOTTERY_MYANMAR As String = ""
+	Private URL_LOTTERY_THAI As String = ""
+	Private URL_LOTTERY_SINGAPORE As String = ""
+
+	Private tmrLive As Timer
+	Private tmr3D As Timer
+	Private tmrSweep As Timer
+	Private tmrIconSpin As Timer
+	Private fIconAngle As Float
+	Private bIsClosed As Boolean
+	Private sClosedText As String
+	Private bIsOpen1 As Boolean
+	Private bIsOpen2 As Boolean
+	Private iSweepStep As Int
+	Private iSweepTotalSteps As Int
+	Private fCurrentSweepPos As Float
+	Private sSelected3DYear As String
+
+	Private s1200Text As String
+	Private v1200Text As String
+	Private s430Text As String
+	Private v430Text As String
+	Private lst2DHistory As List
+	Private lst3DHistory As List
+	Private lst3DYears As List
+	Private lstHolidays As List
+
+	' Lottery Search & Cache
+	Private mMyanmarData As Map
+	Private mThaiData As Map
+	Private mSingaporeData As Map
+	Private sCurrentLotKey As String
+	Private mLotCollapsed As Map
+
+	' Notification Settings & Tracking
+	Private bNotiEnabled As Boolean = True
+	Private sLastNoti1200 As String = ""
+	Private sLastNoti430 As String = ""
+	Private sLastNoti3D As String = ""
+	Private NotiManager As Notification
+End Sub
+
+Sub Globals
+	' Top Bar
+	Private pnlTopBar As Panel
+	Private pnlTitleCanvas As Panel
+	Private lblAppTitle As Label
+	Private btnGift As Button
+	Private btnMenu As Button
+
+	' Menu Dropdown Pop-up Views
+	Private pnlMenuPopupOverlay As Panel
+	Private pnlMenuPopupBox As Panel
+	Private btnMenuPrivacy As Button
+	Private btnMenuSetHolidays As Button
+	Private btnMenuNoti As Button
+
+	' No Internet Connection Pop-up Views
+	Private pnlNoNetOverlay As Panel
+	Private pnlNoNetBox As Panel
+	Private lblNoNetTitle As Label
+	Private lblNoNetMsg As Label
+	Private btnNoNetRetry As Button
+
+	' Holidays Pop-up Views
+	Private pnlHolidaysPopupOverlay As Panel
+	Private pnlHolidaysPopupBox As Panel
+	Private pnlHolidaysPopupHeader As Panel
+	Private lblHolidaysPopupTitle As Label
+	Private btnCloseHolidaysPopup As Button
+	Private svHolidays As ScrollView
+
+	' Lottery Pop-up Views
+	Private pnlLotPopupOverlay As Panel
+	Private pnlLotPopupBox As Panel
+	Private pnlLotPopupHeader As Panel
+	Private lblLotPopupTitle As Label
+	Private btnCloseLotPopup As Button
+	Private svLottery As ScrollView
+	Private edtLotSearch As EditText
+	Private lblLotStatus As Label
+
+	' Main ScrollView
+	Private svMain As ScrollView
+	Private pnlMainContent As Panel
+
+	' Live Section
+	Private lblHolidayBanner As Label
+	Private pnlLiveCanvas As Panel
+	Private lblLiveNum As Label
+	Private lblStatusIcon As Label
+	Private lblUpdatedTime As Label
+	Private iLiveBaseTop As Int
+	Private iTopBarHeight As Int
+
+	' 12:01 PM & 04:30 PM Cards
+	Private pnlCard1200 As Panel
+	Private lblBadge1200 As Label
+	Private lblNum1200 As Label
+	Private lblSet1200Title As Label
+	Private pnlSet1200Val As Panel
+	Private lblVal1200Title As Label
+	Private pnlVal1200Val As Panel
+
+	Private pnlCard430 As Panel
+	Private lblBadge430 As Label
+	Private lblNum430 As Label
+	Private lblSet430Title As Label
+	Private pnlSet430Val As Panel
+	Private lblVal430Title As Label
+	Private pnlVal430Val As Panel
+	Private iSvValBaseTop As Int
+
+	' Modern / Internet Card (Left)
+	Private pnlCardMI As Panel
+	Private lblHdrModern As Label
+	Private lblHdrInternet As Label
+	Private lblBadge930 As Label
+	Private lblModern930 As Label
+	Private lblInternet930 As Label
+	Private lblBadge200 As Label
+	Private lblModern200 As Label
+	Private lblInternet200 As Label
+
+	' TW Card (Right)
+	Private pnlCardTW As Panel
+	Private lblHdrTW As Label
+	Private lblTimeTW1 As Label
+	Private lblNumTW1 As Label
+
+	' 3D Card
+	Private pnlCard3D As Panel
+	Private pnlBtn2D As Panel
+	Private pnlIcon2D As Panel
+	Private lblText2D As Label
+	Private pnlCenter3D As Panel
+	Private lblHdr3D As Label
+	Private lblNum3D As Label
+	Private lblDate3D As Label
+	Private pnlBtn3D As Panel
+	Private pnlIcon3D As Panel
+	Private lblText3D As Label
+
+	' Lottery Card (3 Buttons)
+	Private lblHdrLottery As Label
+	Private pnlCardLottery As Panel
+	Private btnLotMyanmar As Button
+	Private btnLotThai As Button
+	Private btnLotSingapore As Button
+
+	' Gift / Web Pop-up Views
+	Private pnlGiftPopupOverlay As Panel
+	Private pnlGiftPopupBox As Panel
+	Private pnlGiftPopupHeader As Panel
+	Private lblGiftPopupTitle As Label
+	Private btnCloseGiftPopup As Button
+	Private wvGiftContent As WebView
+
+	' Full-Screen Gift Web App Overlay Views
+	Private pnlGiftAppOverlay As Panel
+	Private pnlGiftAppTop As Panel
+	Private btnGiftAppBack As Button
+	Private lblGiftAppTitle As Label
+	Private btnGiftAppRefresh As Button
+	Private pbGiftAppLoad As ProgressBar
+	Private wvGiftApp As WebView
+
+	' 2D History Pop-up Views
+	Private pnl2DPopupOverlay As Panel
+	Private pnl2DPopupBox As Panel
+	Private pnl2DPopupHeader As Panel
+	Private lbl2DPopupTitle As Label
+	Private btnClose2DPopup As Button
+	Private edt2DSearch As EditText
+	Private sv2DHistory As ScrollView
+
+	' 3D Calendar Pop-up Views
+	Private pnl3DCalPopupOverlay As Panel
+	Private pnl3DCalPopupBox As Panel
+	Private pnl3DCalPopupHeader As Panel
+	Private lbl3DCalPopupTitle As Label
+	Private btnClose3DCalPopup As Button
+	Private hsv3DYears As HorizontalScrollView
+	Private sv3DCalendar As ScrollView
+	Private lst3DYearBtns As List
+End Sub
+
+Sub Activity_Create(FirstTime As Boolean)
+	If FirstTime Then
+		bApiConfigLoaded = False
+		bNoInternetShown = False
+		URL_LIVE_2D = ""
+		URL_2D_HISTORY = ""
+		URL_3D_HISTORY = ""
+		URL_RAM = ""
+		URL_3D_CALENDAR_BASE = ""
+		URL_3D_CALENDAR_YEARS = ""
+		URL_PRIVACY_POLICY = ""
+		URL_SET_HOLIDAYS = ""
+		URL_LOTTERY_MYANMAR = ""
+		URL_LOTTERY_THAI = ""
+		URL_LOTTERY_SINGAPORE = ""
+
+		bIsClosed = False
+		sClosedText = ""
+		bIsOpen1 = False
+		bIsOpen2 = False
+		iSweepTotalSteps = 36
+		iSweepStep = 0
+		fCurrentSweepPos = 1.0
+		fIconAngle = 0
+		s1200Text = "--"
+		v1200Text = "--"
+		s430Text = "--"
+		v430Text = "--"
+
+		sSelected3DYear = ""
+		sCurrentLotKey = ""
+
+		bNotiEnabled = True
+		sLastNoti1200 = ""
+		sLastNoti430 = ""
+		sLastNoti3D = ""
+		NotiManager.Initialize
+		NotiManager.Icon = "icon"
+
+		lst2DHistory.Initialize
+		lst3DHistory.Initialize
+		lst3DYears.Initialize
+		lstHolidays.Initialize
+		mMyanmarData.Initialize
+		mThaiData.Initialize
+		mSingaporeData.Initialize
+		mLotCollapsed.Initialize
+
+		tmrLive.Initialize("tmrLive", 3000)
+		tmr3D.Initialize("tmr3D", 5000)
+		tmrSweep.Initialize("tmrSweep", 30)
+		tmrIconSpin.Initialize("tmrIconSpin", 35)
+	End If
+
+	lst3DYearBtns.Initialize
+	Activity.RemoveAllViews
+	Activity.Color = Colors.White
+
+	BuildTopBar
+	BuildMainScrollArea
+	BuildLiveSection
+	BuildHolidayBannerLabel
+	BuildSessionCards
+	BuildModernInternetAndTW
+	Build3DCard
+	BuildLotteryCard
+	FinalizeMainScrollHeight
+	BuildGiftPopup
+	Build2DHistoryPopup
+	Build3DCalendarPopup
+	BuildHolidaysPopup
+	BuildLotteryPopup
+	BuildMenuPopup
+	BuildNoInternetPopup
+	BuildGiftAppOverlay
+
+	fCurrentSweepPos = 1.0
+	DrawTitleRainbow(1.0)
+	DrawLiveFrame(0, 1.0)
+	RenderSetValueBitmaps
+	UpdateStatusIconDisplay
+	UpdateHolidayBannerDisplay
+
+	tmrLive.Enabled = True
+	tmr3D.Enabled = True
+	If bIsClosed = False Then tmrIconSpin.Enabled = True
+
+	FetchApiConfig
+End Sub
+
+Sub Activity_Resume
+	DrawTitleRainbow(fCurrentSweepPos)
+	tmrLive.Enabled = True
+	tmr3D.Enabled = True
+	If bIsClosed = False Then tmrIconSpin.Enabled = True
+	If bApiConfigLoaded Then
+		FetchLive2D
+		Fetch3DData
+		If URL_SET_HOLIDAYS.Trim <> "" Then FetchHolidaysJson
+	Else
+		FetchApiConfig
+	End If
+End Sub
+
+Sub Activity_Pause (UserClosed As Boolean)
+	tmrLive.Enabled = False
+	tmr3D.Enabled = False
+	tmrSweep.Enabled = False
+	tmrIconSpin.Enabled = False
+	If wvGiftContent.IsInitialized Then wvGiftContent.StopLoading
+	If wvGiftApp.IsInitialized Then wvGiftApp.StopLoading
+End Sub
+
+Sub Activity_KeyPress (KeyCode As Int) As Boolean
+	If KeyCode = KeyCodes.KEYCODE_BACK Then
+		If pnlGiftAppOverlay.IsInitialized And pnlGiftAppOverlay.Visible Then
+			GoBackOrCloseGiftApp
+			Return True
+		End If
+		If pnlNoNetOverlay.IsInitialized And pnlNoNetOverlay.Visible Then
+			HideNoInternetPopup
+			Return True
+		End If
+		If pnlMenuPopupOverlay.IsInitialized And pnlMenuPopupOverlay.Visible Then
+			HideMenuPopup
+			Return True
+		End If
+		If pnlLotPopupOverlay.IsInitialized And pnlLotPopupOverlay.Visible Then
+			HideLotteryPopup
+			Return True
+		End If
+		If pnlHolidaysPopupOverlay.IsInitialized And pnlHolidaysPopupOverlay.Visible Then
+			HideHolidaysPopup
+			Return True
+		End If
+		If pnlGiftPopupOverlay.IsInitialized And pnlGiftPopupOverlay.Visible Then
+			HideGiftPopup
+			Return True
+		End If
+		If pnl2DPopupOverlay.IsInitialized And pnl2DPopupOverlay.Visible Then
+			Hide2DHistoryPopup
+			Return True
+		End If
+		If pnl3DCalPopupOverlay.IsInitialized And pnl3DCalPopupOverlay.Visible Then
+			Hide3DCalendarPopup
+			Return True
+		End If
+	End If
+	Return False
+End Sub
+
+Sub SetCardShadow(Pnl As Panel, ElevationDip As Float)
+	Try
+		Dim jo As JavaObject = Pnl
+		jo.RunMethod("setElevation", Array As Object(ElevationDip))
+	Catch
+		Log("Shadow Error: " & LastException.Message)
+	End Try
+End Sub
+
+Sub BuildNoInternetPopup
+	pnlNoNetOverlay.Initialize("pnlNoNetOverlay")
+	pnlNoNetOverlay.Color = Colors.ARGB(160, 0, 0, 0)
+	pnlNoNetOverlay.Visible = False
+	Activity.AddView(pnlNoNetOverlay, 0, 0, 100%x, 100%y)
+
+	Dim boxW As Int = Min(310dip, 84%x)
+	Dim boxH As Int = 185dip
+	Dim boxLeft As Int = (100%x - boxW) / 2
+	Dim boxTop As Int = (100%y - boxH) / 2
+
+	pnlNoNetBox.Initialize("pnlNoNetBox")
+	pnlNoNetBox.Background = MakeCardDrawable(Colors.White, 18dip)
+	pnlNoNetOverlay.AddView(pnlNoNetBox, boxLeft, boxTop, boxW, boxH)
+	SetCardShadow(pnlNoNetBox, 8dip)
+
+	lblNoNetTitle.Initialize("")
+	lblNoNetTitle.Text = "No Internet Connection"
+	lblNoNetTitle.TextColor = Colors.RGB(220, 38, 38)
+	lblNoNetTitle.TextSize = 13
+	lblNoNetTitle.Typeface = Typeface.DEFAULT_BOLD
+	lblNoNetTitle.Gravity = Gravity.CENTER
+	pnlNoNetBox.AddView(lblNoNetTitle, 14dip, 22dip, boxW - 28dip, 32dip)
+
+	lblNoNetMsg.Initialize("")
+	lblNoNetMsg.Text = "အင်တာနက် ချိတ်ဆက်မှု ပြတ်တောက်နေပါသည်။" & CRLF & "ကျေးဇူးပြု၍ Internet ပြန်ဖွင့်ပေးပါ။"
+	lblNoNetMsg.TextColor = Colors.RGB(55, 65, 81)
+	lblNoNetMsg.TextSize = 10
+	lblNoNetMsg.Gravity = Gravity.CENTER
+	pnlNoNetBox.AddView(lblNoNetMsg, 16dip, 60dip, boxW - 32dip, 56dip)
+
+	btnNoNetRetry.Initialize("btnNoNetRetry")
+	btnNoNetRetry.Text = "Retry"
+	btnNoNetRetry.TextColor = Colors.White
+	btnNoNetRetry.TextSize = 11
+	btnNoNetRetry.Typeface = Typeface.DEFAULT_BOLD
+	btnNoNetRetry.Background = MakePillDrawable(Colors.RGB(11, 52, 77), 18dip)
+	pnlNoNetBox.AddView(btnNoNetRetry, (boxW - 120dip) / 2, 128dip, 120dip, 38dip)
+End Sub
+
+Sub ShowNoInternetPopup
+	If pnlNoNetOverlay.IsInitialized = False Then Return
+	If pnlNoNetOverlay.Visible = False Then
+		pnlNoNetOverlay.BringToFront
+		pnlNoNetOverlay.Visible = True
+	End If
+	bNoInternetShown = True
+End Sub
+
+Sub HideNoInternetPopup
+	If pnlNoNetOverlay.IsInitialized Then
+		pnlNoNetOverlay.Visible = False
+	End If
+	bNoInternetShown = False
+End Sub
+
+Sub btnNoNetRetry_Click
+	HideNoInternetPopup
+	If bApiConfigLoaded = False Then
+		FetchApiConfig
+	Else
+		FetchLive2D
+		Fetch3DData
+	End If
+End Sub
+
+Sub pnlNoNetOverlay_Click
+End Sub
+
+Sub pnlNoNetBox_Click
+End Sub
+
+Sub FetchApiConfig
+	If URL_API_CONFIG.Trim = "" Then Return
+	Dim url As String = URL_API_CONFIG & "?t=" & DateTime.Now
+	Dim j As HttpJob
+	j.Initialize("JobApiConfig", Me)
+	j.Download(url)
+End Sub
+
+Sub ParseApiConfig(RawText As String)
+	Try
+		Dim trimmed As String = RawText.Trim
+		If trimmed.StartsWith("{") Then
+			Dim parser As JSONParser
+			parser.Initialize(trimmed)
+			Dim m As Map = parser.NextObject
+
+			Dim baseUrl As String = GetConfigUrl(m, Array As String("base_url", "BASE_URL"), "", "")
+			If baseUrl.EndsWith("/") Then baseUrl = baseUrl.SubString2(0, baseUrl.Length - 1)
+
+			URL_LIVE_2D = GetConfigUrl(m, Array As String("live_2d", "URL_LIVE_2D", "live2d", "live"), URL_LIVE_2D, baseUrl)
+			URL_2D_HISTORY = GetConfigUrl(m, Array As String("history_2d", "URL_2D_HISTORY", "2d_history"), URL_2D_HISTORY, baseUrl)
+			URL_3D_HISTORY = GetConfigUrl(m, Array As String("history_3d", "URL_3D_HISTORY", "3d_history"), URL_3D_HISTORY, baseUrl)
+			URL_RAM = GetConfigUrl(m, Array As String("ram", "URL_RAM", "gift"), URL_RAM, baseUrl)
+			URL_3D_CALENDAR_BASE = GetConfigUrl(m, Array As String("calendar_3d_base", "URL_3D_CALENDAR_BASE", "3d_calendar_base"), URL_3D_CALENDAR_BASE, baseUrl)
+			URL_3D_CALENDAR_YEARS = GetConfigUrl(m, Array As String("calendar_3d_years", "URL_3D_CALENDAR_YEARS", "3d_years"), URL_3D_CALENDAR_YEARS, baseUrl)
+			URL_PRIVACY_POLICY = GetConfigUrl(m, Array As String("privacy_policy", "URL_PRIVACY_POLICY", "privacy"), URL_PRIVACY_POLICY, baseUrl)
+			URL_SET_HOLIDAYS = GetConfigUrl(m, Array As String("holidays", "URL_SET_HOLIDAYS", "set_holidays"), URL_SET_HOLIDAYS, baseUrl)
+			URL_LOTTERY_MYANMAR = GetConfigUrl(m, Array As String("myanmar", "lottery_myanmar", "URL_LOTTERY_MYANMAR"), URL_LOTTERY_MYANMAR, baseUrl)
+			URL_LOTTERY_THAI = GetConfigUrl(m, Array As String("thai", "lottery_thai", "URL_LOTTERY_THAI"), URL_LOTTERY_THAI, baseUrl)
+			URL_LOTTERY_SINGAPORE = GetConfigUrl(m, Array As String("singapore", "lottery_singapore", "URL_LOTTERY_SINGAPORE"), URL_LOTTERY_SINGAPORE, baseUrl)
+
+			bApiConfigLoaded = (URL_LIVE_2D <> "" Or URL_3D_HISTORY <> "")
+			If URL_SET_HOLIDAYS.Trim <> "" Then FetchHolidaysJson
+		End If
+	Catch
+		Log("ParseApiConfig error: " & LastException.Message)
+	End Try
+End Sub
+
+Sub GetConfigUrl(M As Map, Keys() As String, CurrentVal As String, BaseUrl As String) As String
+	If M = Null Or M.IsInitialized = False Then Return CurrentVal
+	For Each k As String In Keys
+		If M.ContainsKey(k) Then
+			Dim s As String = ("" & M.Get(k)).Trim
+			If s <> "" And s.ToLowerCase <> "null" Then
+				If BaseUrl <> "" And s.ToLowerCase.StartsWith("http") = False Then
+					If s.StartsWith("/") = False Then s = "/" & s
+					Return BaseUrl & s
+				End If
+				Return s
+			End If
+		End If
+	Next
+	Return CurrentVal
+End Sub
+
+Sub GetHolidayClosedBannerText As String
+	If lstHolidays.IsInitialized = False Or lstHolidays.Size = 0 Then Return ""
+
+	Dim nowTicks As Long = DateTime.Now
+	Dim curYear As Int = DateTime.GetYear(nowTicks)
+	Dim curMonth As Int = DateTime.GetMonth(nowTicks)
+	Dim curDay As Int = DateTime.GetDayOfMonth(nowTicks)
+	Dim todayKey As String = curYear & "-" & NumberFormat(curMonth, 2, 0) & "-" & NumberFormat(curDay, 2, 0)
+
+	For i = 0 To lstHolidays.Size - 1
+		Dim obj As Object = lstHolidays.Get(i)
+		If obj Is Map Then
+			Dim m As Map = obj
+			Dim dStr As String = GetFirstAvailableVal(m, Array As String("Date", "date", "Day", "day")).Trim
+			Dim hTxt As String = GetFirstAvailableVal(m, Array As String("HData", "hdata", "Name", "name", "Title", "title", "Holiday", "holiday", "Note", "note", "Value", "value")).Trim
+
+			If dStr <> "" And dStr <> "--" And hTxt <> "" And hTxt <> "--" Then
+				Dim jsonDateKey As String = ParseHolidayDateManual(dStr)
+				If jsonDateKey <> "" And jsonDateKey = todayKey Then
+					Return "2D Closed (" & hTxt & ")"
+				End If
+			End If
+		End If
+	Next
+	Return ""
+End Sub
+
+Sub ParseHolidayDateManual(RawDate As String) As String
+	Dim s As String = RawDate.Trim
+	If s = "" Or s = "--" Then Return ""
+
+	s = s.Replace(",", " ")
+	s = Regex.Replace("\s+", s, " ").Trim
+
+	Dim parts() As String = Regex.Split(" ", s)
+	If parts.Length = 3 Then
+		Dim dayStr As String = parts(0).Trim
+		Dim monthName As String = parts(1).Trim.ToLowerCase
+		Dim yearStr As String = parts(2).Trim
+
+		Dim monthNum As Int = 0
+		Select monthName
+			Case "january", "jan" : monthNum = 1
+			Case "february", "feb" : monthNum = 2
+			Case "march", "mar" : monthNum = 3
+			Case "april", "apr" : monthNum = 4
+			Case "may" : monthNum = 5
+			Case "june", "jun" : monthNum = 6
+			Case "july", "jul" : monthNum = 7
+			Case "august", "aug" : monthNum = 8
+			Case "september", "sep", "sept" : monthNum = 9
+			Case "october", "oct" : monthNum = 10
+			Case "november", "nov" : monthNum = 11
+			Case "december", "dec" : monthNum = 12
+		End Select
+		
+		If monthNum > 0 And IsNumber(dayStr) And IsNumber(yearStr) Then
+			Dim dInt As Int = dayStr
+			Dim yInt As Int = yearStr
+			Return yInt & "-" & NumberFormat(monthNum, 2, 0) & "-" & NumberFormat(dInt, 2, 0)
+		End If
+	End If
+	
+	If Regex.IsMatch("\d{4}-\d{2}-\d{2}", RawDate.Trim) Then
+		Return RawDate.Trim
+	End If
+	
+	Return ""
+End Sub
+
+Sub UpdateHolidayBannerDisplay
+	If lblHolidayBanner.IsInitialized = False Then Return
+
+	Dim bannerTxt As String = GetHolidayClosedBannerText
+	If bannerTxt <> "" Then
+		sClosedText = bannerTxt
+		lblHolidayBanner.Text = sClosedText
+		lblHolidayBanner.Visible = True
+		lblHolidayBanner.BringToFront
+	Else
+		sClosedText = ""
+		lblHolidayBanner.Text = ""
+		lblHolidayBanner.Visible = False
+	End If
+End Sub
+
+Sub RefreshClosedDisplayIfNeeded
+	If (lstHolidays.IsInitialized = False Or lstHolidays.Size = 0) And URL_SET_HOLIDAYS.Trim <> "" Then
+		FetchHolidaysJson
+	End If
+	UpdateHolidayBannerDisplay
+End Sub
+
+Sub BuildTopBar
+	iTopBarHeight = Max(50dip, Min(60dip, 6.5%y))
+	Dim sidePad As Int = Max(12dip, Min(18dip, 4%x))
+	Dim iconW As Int = Max(40dip, Min(46dip, 11%x))
+	Dim rightGroupW As Int = (iconW * 2) + sidePad
+
+	pnlTopBar.Initialize("")
+	pnlTopBar.Color = Colors.RGB(11, 52, 77)
+	Activity.AddView(pnlTopBar, 0, 0, 100%x, iTopBarHeight)
+	SetCardShadow(pnlTopBar, 4dip)
+
+	Dim titleW As Int = Max(80dip, 100%x - rightGroupW - sidePad - 8dip)
+
+	pnlTitleCanvas.Initialize("")
+	pnlTitleCanvas.Color = Colors.RGB(11, 52, 77)
+	pnlTopBar.AddView(pnlTitleCanvas, sidePad, 0, titleW, iTopBarHeight)
+
+	lblAppTitle.Initialize("")
+	lblAppTitle.Text = "2D Lottery"
+	lblAppTitle.TextColor = Colors.Transparent
+	lblAppTitle.TextSize = 5.75
+	lblAppTitle.Typeface = Typeface.DEFAULT_BOLD
+	lblAppTitle.Gravity = Gravity.CENTER_VERTICAL
+	pnlTopBar.AddView(lblAppTitle, sidePad, 0, titleW, iTopBarHeight)
+
+	Dim xGift As Int = 100%x - sidePad - (iconW * 2)
+	btnGift.Initialize("btnGift")
+	btnGift.Text = ""
+	pnlTopBar.AddView(btnGift, xGift, 0, iconW, iTopBarHeight)
+	DrawGiftIcon(btnGift)
+
+	Dim xMenu As Int = 100%x - sidePad - iconW
+	btnMenu.Initialize("btnMenu")
+	btnMenu.Text = ""
+	pnlTopBar.AddView(btnMenu, xMenu, 0, iconW, iTopBarHeight)
+	DrawMenuIcon(btnMenu)
+End Sub
+
+Sub DrawGiftIcon(TargetBtn As Button)
+	If TargetBtn.IsInitialized = False Or TargetBtn.Width <= 0 Or TargetBtn.Height <= 0 Then Return
+
+	Dim w As Int = TargetBtn.Width
+	Dim h As Int = TargetBtn.Height
+	Dim ss As Int = 4
+	Dim hw As Int = w * ss
+	Dim hh As Int = h * ss
+
+	Dim bmpHi As Bitmap
+	bmpHi.InitializeMutable(hw, hh)
+
+	Dim cvs As Canvas
+	cvs.Initialize2(bmpHi)
+	cvs.DrawColor(Colors.Transparent)
+
+	Dim cx As Float = hw / 2
+	Dim cy As Float = (hh / 2) + (1dip * ss)
+	Dim boxW As Float = 18dip * ss
+	Dim boxH As Float = 14dip * ss
+	Dim lidH As Float = 4.5dip * ss
+	Dim strokeW As Float = 1.8dip * ss
+
+	Dim colWhite As Int = Colors.White
+	Dim colGold As Int = Colors.RGB(248, 193, 86)
+
+	Dim rBody As Rect
+	rBody.Initialize(cx - (boxW * 0.44), cy - (boxH * 0.25), cx + (boxW * 0.44), cy + (boxH * 0.65))
+	cvs.DrawRect(rBody, colWhite, False, strokeW)
+
+	Dim rLid As Rect
+	rLid.Initialize(cx - (boxW * 0.52), cy - (boxH * 0.25) - lidH, cx + (boxW * 0.52), cy - (boxH * 0.25))
+	cvs.DrawRect(rLid, colWhite, False, strokeW)
+
+	cvs.DrawLine(cx, cy - (boxH * 0.25) - lidH, cx, cy + (boxH * 0.65), colGold, strokeW * 1.2)
+
+	Dim bowTop As Float = cy - (boxH * 0.25) - lidH
+	Dim rBowL As Rect
+	rBowL.Initialize(cx - (boxW * 0.34), bowTop - (4.5dip * ss), cx, bowTop)
+	cvs.DrawOval(rBowL, colGold, False, strokeW)
+
+	Dim rBowR As Rect
+	rBowR.Initialize(cx, bowTop - (4.5dip * ss), cx + (boxW * 0.34), bowTop)
+	cvs.DrawOval(rBowR, colGold, False, strokeW)
+
+	Dim bmpSmooth As Bitmap = bmpHi.Resize(w, h, True)
+	Dim bd As BitmapDrawable
+	bd.Initialize(bmpSmooth)
+	bd.Gravity = Gravity.FILL
+	TargetBtn.Background = bd
+End Sub
+
+Sub DrawMenuIcon(TargetBtn As Button)
+	If TargetBtn.IsInitialized = False Or TargetBtn.Width <= 0 Or TargetBtn.Height <= 0 Then Return
+
+	Dim w As Int = TargetBtn.Width
+	Dim h As Int = TargetBtn.Height
+	Dim ss As Int = 4
+	Dim hw As Int = w * ss
+	Dim hh As Int = h * ss
+
+	Dim bmpHi As Bitmap
+	bmpHi.InitializeMutable(hw, hh)
+
+	Dim cvs As Canvas
+	cvs.Initialize2(bmpHi)
+	cvs.DrawColor(Colors.Transparent)
+
+	Dim cx As Float = hw / 2
+	Dim cy As Float = hh / 2
+	Dim lineW As Float = 18dip * ss
+	Dim lineGap As Float = 5.5dip * ss
+	Dim strokeW As Float = 2.0dip * ss
+
+	Dim leftX As Float = cx - (lineW / 2)
+	Dim rightX As Float = cx + (lineW / 2)
+
+	cvs.DrawLine(leftX, cy - lineGap, rightX, cy - lineGap, Colors.White, strokeW)
+	cvs.DrawLine(leftX, cy, rightX, cy, Colors.White, strokeW)
+	cvs.DrawLine(leftX, cy + lineGap, rightX, cy + lineGap, Colors.White, strokeW)
+
+	Dim bmpSmooth As Bitmap = bmpHi.Resize(w, h, True)
+	Dim bd As BitmapDrawable
+	bd.Initialize(bmpSmooth)
+	bd.Gravity = Gravity.FILL
+	TargetBtn.Background = bd
+End Sub
+
+Sub BuildMenuPopup
+	pnlMenuPopupOverlay.Initialize("pnlMenuPopupOverlay")
+	pnlMenuPopupOverlay.Color = Colors.Transparent
+	pnlMenuPopupOverlay.Visible = False
+	Activity.AddView(pnlMenuPopupOverlay, 0, 0, 100%x, 100%y)
+
+	Dim boxW As Int = Min(210dip, 56%x)
+	Dim itemH As Int = 46dip
+	Dim boxH As Int = (itemH * 3) + 10dip
+	Dim boxLeft As Int = Max(12dip, 100%x - boxW - 12dip)
+	Dim boxTop As Int = iTopBarHeight + 2dip
+
+	pnlMenuPopupBox.Initialize("pnlMenuPopupBox")
+	Dim cdMenu As ColorDrawable
+	cdMenu.Initialize2(Colors.White, 10dip, 1dip, Colors.RGB(203, 213, 225))
+	pnlMenuPopupBox.Background = cdMenu
+	pnlMenuPopupOverlay.AddView(pnlMenuPopupBox, boxLeft, boxTop, boxW, boxH)
+	SetCardShadow(pnlMenuPopupBox, 6dip)
+
+	btnMenuPrivacy.Initialize("btnMenuPrivacy")
+	btnMenuPrivacy.Text = "PrivacyPolicy"
+	btnMenuPrivacy.TextColor = Colors.RGB(17, 24, 39)
+	btnMenuPrivacy.TextSize = 10
+	btnMenuPrivacy.Gravity = Bit.Or(Gravity.CENTER_VERTICAL, Gravity.LEFT)
+	btnMenuPrivacy.Color = Colors.Transparent
+	pnlMenuPopupBox.AddView(btnMenuPrivacy, 14dip, 4dip, boxW - 28dip, itemH)
+
+	Dim divLine1 As Panel
+	divLine1.Initialize("")
+	divLine1.Color = Colors.RGB(229, 231, 235)
+	pnlMenuPopupBox.AddView(divLine1, 8dip, 4dip + itemH, boxW - 16dip, 1dip)
+
+	btnMenuSetHolidays.Initialize("btnMenuSetHolidays")
+	btnMenuSetHolidays.Text = "Set Holidays"
+	btnMenuSetHolidays.TextColor = Colors.RGB(17, 24, 39)
+	btnMenuSetHolidays.TextSize = 10
+	btnMenuSetHolidays.Gravity = Bit.Or(Gravity.CENTER_VERTICAL, Gravity.LEFT)
+	btnMenuSetHolidays.Color = Colors.Transparent
+	pnlMenuPopupBox.AddView(btnMenuSetHolidays, 14dip, 5dip + itemH, boxW - 28dip, itemH)
+
+	Dim divLine2 As Panel
+	divLine2.Initialize("")
+	divLine2.Color = Colors.RGB(229, 231, 235)
+	pnlMenuPopupBox.AddView(divLine2, 8dip, 5dip + (itemH * 2), boxW - 16dip, 1dip)
+
+	btnMenuNoti.Initialize("btnMenuNoti")
+	btnMenuNoti.TextSize = 10
+	btnMenuNoti.Typeface = Typeface.DEFAULT_BOLD
+	btnMenuNoti.Gravity = Bit.Or(Gravity.CENTER_VERTICAL, Gravity.LEFT)
+	btnMenuNoti.Color = Colors.Transparent
+	pnlMenuPopupBox.AddView(btnMenuNoti, 14dip, 6dip + (itemH * 2), boxW - 28dip, itemH)
+	UpdateNotiMenuText
+End Sub
+
+Sub UpdateNotiMenuText
+	If btnMenuNoti.IsInitialized = False Then Return
+	If bNotiEnabled Then
+		btnMenuNoti.Text = "Notification: ON"
+		btnMenuNoti.TextColor = Colors.RGB(22, 163, 74)
+	Else
+		btnMenuNoti.Text = "Notification: OFF"
+		btnMenuNoti.TextColor = Colors.RGB(220, 38, 38)
+	End If
+End Sub
+
+Sub btnMenuNoti_Click
+	bNotiEnabled = Not(bNotiEnabled)
+	UpdateNotiMenuText
+	If bNotiEnabled Then
+		ToastMessageShow("Notification ဖွင့်လိုက်ပါပြီ", False)
+	Else
+		ToastMessageShow("Notification ပိတ်လိုက်ပါပြီ", False)
+	End If
+	HideMenuPopup
+End Sub
+
+Sub ShowResultNoti(NotiId As Int, TitleTxt As String, BodyTxt As String)
+	If bNotiEnabled = False Then Return
+	Try
+		If NotiManager.IsInitialized = False Then
+			NotiManager.Initialize
+			NotiManager.Icon = "icon"
+		End If
+		NotiManager.Sound = True
+		NotiManager.Vibrate = True
+		NotiManager.AutoCancel = True
+		NotiManager.SetInfo(TitleTxt, BodyTxt, Me)
+		NotiManager.Notify(NotiId)
+	Catch
+		Log("Noti Error: " & LastException.Message)
+	End Try
+End Sub
+
+Sub ShowMenuPopup
+	If pnlMenuPopupOverlay.IsInitialized = False Then Return
+	pnlMenuPopupOverlay.BringToFront
+	pnlMenuPopupOverlay.Visible = True
+End Sub
+
+Sub HideMenuPopup
+	If pnlMenuPopupOverlay.IsInitialized Then
+		pnlMenuPopupOverlay.Visible = False
+	End If
+End Sub
+
+Sub BuildHolidaysPopup
+	pnlHolidaysPopupOverlay.Initialize("pnlHolidaysPopupOverlay")
+	pnlHolidaysPopupOverlay.Color = Colors.ARGB(155, 0, 0, 0)
+	pnlHolidaysPopupOverlay.Visible = False
+	Activity.AddView(pnlHolidaysPopupOverlay, 0, 0, 100%x, 100%y)
+
+	Dim boxW As Int = Min(400dip, 100%x - 24dip)
+	Dim boxH As Int = Min(620dip, 82%y)
+	Dim boxLeft As Int = (100%x - boxW) / 2
+	Dim boxTop As Int = (100%y - boxH) / 2
+	Dim hdrH As Int = 48dip
+
+	pnlHolidaysPopupBox.Initialize("pnlHolidaysPopupBox")
+	pnlHolidaysPopupBox.Background = MakeCardDrawable(Colors.White, 20dip)
+	pnlHolidaysPopupOverlay.AddView(pnlHolidaysPopupBox, boxLeft, boxTop, boxW, boxH)
+	SetCardShadow(pnlHolidaysPopupBox, 8dip)
+
+	pnlHolidaysPopupHeader.Initialize("")
+	pnlHolidaysPopupHeader.Color = Colors.RGB(11, 52, 77)
+	pnlHolidaysPopupBox.AddView(pnlHolidaysPopupHeader, 0, 0, boxW, hdrH)
+
+	lblHolidaysPopupTitle.Initialize("")
+	lblHolidaysPopupTitle.Text = "Set Holidays"
+	lblHolidaysPopupTitle.TextColor = Colors.White
+	lblHolidaysPopupTitle.TextSize = 11
+	lblHolidaysPopupTitle.Typeface = Typeface.DEFAULT_BOLD
+	lblHolidaysPopupTitle.Gravity = Gravity.CENTER_VERTICAL
+	pnlHolidaysPopupHeader.AddView(lblHolidaysPopupTitle, 16dip, 0, boxW - 60dip, hdrH)
+
+	btnCloseHolidaysPopup.Initialize("btnCloseHolidaysPopup")
+	btnCloseHolidaysPopup.Text = "×"
+	btnCloseHolidaysPopup.TextColor = Colors.White
+	btnCloseHolidaysPopup.TextSize = 14
+	btnCloseHolidaysPopup.Typeface = Typeface.DEFAULT_BOLD
+	btnCloseHolidaysPopup.Color = Colors.Transparent
+	pnlHolidaysPopupHeader.AddView(btnCloseHolidaysPopup, boxW - 46dip, 0, 44dip, hdrH)
+
+	svHolidays.Initialize(boxH - hdrH)
+	svHolidays.Color = Colors.White
+	pnlHolidaysPopupBox.AddView(svHolidays, 0, hdrH, boxW, boxH - hdrH)
+End Sub
+
+Sub ShowHolidaysPopup
+	pnlHolidaysPopupOverlay.BringToFront
+	pnlHolidaysPopupOverlay.Visible = True
+
+	If lstHolidays.IsInitialized And lstHolidays.Size > 0 Then
+		RenderHolidaysList(lstHolidays)
+	Else
+		RenderHolidaysMessage("Holidays ဖတ်နေပါသည်...")
+	End If
+
+	FetchHolidaysJson
+End Sub
+
+Sub HideHolidaysPopup
+	pnlHolidaysPopupOverlay.Visible = False
+End Sub
+
+Sub FetchHolidaysJson
+	If URL_SET_HOLIDAYS.Trim = "" Then
+		If bApiConfigLoaded = False Then FetchApiConfig
+		RenderHolidaysMessage("holidays link မရရှိသေးပါ။")
+		Return
+	End If
+	Dim url As String = URL_SET_HOLIDAYS & "?t=" & DateTime.Now
+	Dim j As HttpJob
+	j.Initialize("JobHolidays", Me)
+	j.Download(url)
+End Sub
+
+Sub ParseHolidaysJson(RawText As String)
+	Try
+		Dim trimmed As String = RawText.Trim
+		Dim rows As List
+		rows.Initialize
+
+		If trimmed.StartsWith("[") Then
+			Dim pArr As JSONParser
+			pArr.Initialize(trimmed)
+			rows = pArr.NextArray
+		Else If trimmed.StartsWith("{") Then
+			Dim pObj As JSONParser
+			pObj.Initialize(trimmed)
+			Dim mObj As Map = pObj.NextObject
+			If mObj.ContainsKey("holidays") And (mObj.Get("holidays") Is List) Then
+				rows = mObj.Get("holidays")
+			Else If mObj.ContainsKey("data") And (mObj.Get("data") Is List) Then
+				rows = mObj.Get("data")
+			Else
+				For Each k As Object In mObj.Keys
+					Dim v As Object = mObj.Get(k)
+					If v Is List Then
+						rows = v
+						Exit
+					End If
+				Next
+			End If
+		End If
+
+		lstHolidays = rows
+		RefreshClosedDisplayIfNeeded
+		If pnlHolidaysPopupOverlay.IsInitialized And pnlHolidaysPopupOverlay.Visible Then
+			RenderHolidaysList(rows)
+		End If
+	Catch
+		If pnlHolidaysPopupOverlay.IsInitialized And pnlHolidaysPopupOverlay.Visible Then
+			RenderHolidaysMessage("Holidays Parse Error: " & LastException.Message)
+		End If
+	End Try
+End Sub
+
+Sub RenderHolidaysMessage(Msg As String)
+	Dim inner As Panel = svHolidays.Panel
+	inner.RemoveAllViews
+
+	Dim lblMsg As Label
+	lblMsg.Initialize("")
+	lblMsg.Text = Msg
+	lblMsg.TextColor = Colors.RGB(75, 85, 99)
+	lblMsg.TextSize = 10
+	lblMsg.Gravity = Gravity.CENTER
+	inner.AddView(lblMsg, 12dip, 24dip, svHolidays.Width - 24dip, 50dip)
+	svHolidays.Panel.Height = Max(svHolidays.Height, 100dip)
+	svHolidays.ScrollPosition = 0
+End Sub
+
+Sub RenderHolidaysList(Rows As List)
+	Dim inner As Panel = svHolidays.Panel
+	inner.RemoveAllViews
+
+	Dim w As Int = svHolidays.Width
+	Dim padX As Int = 14dip
+	Dim curY As Int = 0
+	Dim count As Int = 0
+
+	Dim cvs As Canvas
+	Dim bmpTmp As Bitmap
+	bmpTmp.InitializeMutable(10dip, 10dip)
+	cvs.Initialize2(bmpTmp)
+	Dim scale As Float = GetDeviceLayoutValues.Scale
+
+	If Rows.IsInitialized And Rows.Size > 0 Then
+		For i = 0 To Rows.Size - 1
+			Dim obj As Object = Rows.Get(i)
+			Dim dStr As String = ""
+			Dim nStr As String = ""
+
+			If obj Is Map Then
+				Dim m As Map = obj
+				dStr = GetFirstAvailableVal(m, Array As String("Date", "date", "Day", "day"))
+				nStr = GetFirstAvailableVal(m, Array As String("HData", "hdata", "Name", "name", "Title", "title", "Holiday", "holiday", "Note", "note", "Value", "value"))
+				If dStr = "--" Then dStr = ""
+				If nStr = "--" Then nStr = ""
+			Else
+				dStr = ("" & obj).Trim
+			End If
+
+			If dStr <> "" Or nStr <> "" Then
+				Dim descW As Int = Max(80dip, w - (padX * 2))
+				Dim fntPx As Float = 9.5 * scale
+				Dim lineH As Int = Ceil(fntPx * 1.35) + 2dip
+				Dim words() As String = Regex.Split(" ", nStr.Trim)
+				Dim curLine As String = ""
+				Dim lineCount As Int = 1
+
+				If nStr.Trim <> "" Then
+					lineCount = 0
+					For Each wrd As String In words
+						Dim testLine As String
+						If curLine = "" Then testLine = wrd Else testLine = curLine & " " & wrd
+						If cvs.MeasureStringWidth(testLine, Typeface.DEFAULT, fntPx) <= descW Then
+							curLine = testLine
+						Else
+							lineCount = lineCount + 1
+							curLine = wrd
+						End If
+					Next
+					If curLine <> "" Then lineCount = Max(1, lineCount)
+				End If
+
+				Dim dateH As Int = 24dip
+				Dim descH As Int = Max(20dip, lineCount * lineH)
+				Dim rowH As Int = 10dip + dateH + 2dip + descH + 10dip
+
+				Dim rowPnl As Panel
+				rowPnl.Initialize("")
+				rowPnl.Color = Colors.White
+				inner.AddView(rowPnl, 0, curY, w, rowH)
+
+				Dim lblD As Label
+				lblD.Initialize("")
+				lblD.Text = dStr
+				lblD.TextColor = Colors.RGB(11, 52, 77)
+				lblD.TextSize = 9.5
+				lblD.Typeface = Typeface.DEFAULT_BOLD
+				lblD.Gravity = Gravity.CENTER_VERTICAL
+				rowPnl.AddView(lblD, padX, 10dip, descW, dateH)
+
+				Dim lblN As Label
+				lblN.Initialize("")
+				lblN.Text = nStr.Trim
+				lblN.TextColor = Colors.RGB(31, 41, 55)
+				lblN.TextSize = 9.5
+				lblN.Gravity = Bit.Or(Gravity.TOP, Gravity.LEFT)
+				rowPnl.AddView(lblN, padX, 10dip + dateH + 2dip, descW, descH)
+
+				Dim divLine As Panel
+				divLine.Initialize("")
+				divLine.Color = Colors.RGB(229, 231, 235)
+				rowPnl.AddView(divLine, padX, rowH - 1dip, w - (padX * 2), 1dip)
+
+				curY = curY + rowH
+				count = count + 1
+			End If
+		Next
+	End If
+
+	If count = 0 Then
+		RenderHolidaysMessage("Holidays မှတ်တမ်း မရှိပါ။")
+	Else
+		svHolidays.Panel.Height = Max(svHolidays.Height, curY)
+		svHolidays.ScrollPosition = 0
+	End If
+End Sub
+
+Sub OpenWebUrlInPopup(TitleText As String, TargetUrl As String)
+	If TargetUrl.Trim = "" Then
+		If bApiConfigLoaded = False Then FetchApiConfig
+		ToastMessageShow("Link မရရှိသေးပါ။", False)
+		Return
+	End If
+	pnlGiftPopupOverlay.BringToFront
+	pnlGiftPopupOverlay.Visible = True
+	If lblGiftPopupTitle.IsInitialized Then lblGiftPopupTitle.Text = TitleText
+	If wvGiftContent.IsInitialized Then
+		ConfigureGiftWebView(wvGiftContent)
+		wvGiftContent.StopLoading
+		wvGiftContent.LoadUrl(TargetUrl)
+	End If
+End Sub
+
+Sub BuildMainScrollArea
+	Dim svTop As Int = iTopBarHeight
+	Dim svH As Int = Max(100dip, 100%y - svTop)
+	svMain.Initialize(svH)
+	svMain.Color = Colors.White
+	Activity.AddView(svMain, 0, svTop, 100%x, svH)
+
+	pnlMainContent = svMain.Panel
+	pnlMainContent.Color = Colors.White
+End Sub
+
+Sub FinalizeMainScrollHeight
+	Dim bottomY As Int = 0
+	If pnlCardLottery.IsInitialized Then
+		bottomY = pnlCardLottery.Top + pnlCardLottery.Height
+	Else If pnlCard3D.IsInitialized Then
+		bottomY = pnlCard3D.Top + pnlCard3D.Height
+	Else If pnlCardMI.IsInitialized Then
+		bottomY = pnlCardMI.Top + pnlCardMI.Height
+	End If
+	pnlMainContent.Height = Max(svMain.Height, bottomY + 100dip)
+End Sub
+
+Sub DrawTitleRainbow(SweepPos As Float)
+	If pnlTitleCanvas.IsInitialized = False Or lblAppTitle.IsInitialized = False Then Return
+	If pnlTitleCanvas.Width <= 0 Or pnlTitleCanvas.Height <= 0 Then Return
+
+	Dim w As Int = pnlTitleCanvas.Width
+	Dim h As Int = pnlTitleCanvas.Height
+	Dim bmp As Bitmap
+	bmp.InitializeMutable(w, h)
+
+	Dim cvs As Canvas
+	cvs.Initialize2(bmp)
+	cvs.DrawColor(Colors.RGB(11, 52, 77))
+
+	Dim txt As String = lblAppTitle.Text
+	If txt = "" Then txt = "2D Lottery"
+
+	Dim scale As Float = GetDeviceLayoutValues.Scale
+	Dim fntSizePx As Float = lblAppTitle.TextSize * scale
+	Dim tf As Typeface = lblAppTitle.Typeface
+
+	Dim totalW As Float = cvs.MeasureStringWidth(txt, tf, fntSizePx)
+	Dim startX As Float = Round(2dip)
+	Dim baseY As Float = Round((h * 0.5) + (fntSizePx * 0.34))
+
+	Dim isJumpingSweep As Boolean = (bIsClosed = False And tmrSweep.IsInitialized And tmrSweep.Enabled)
+	Dim sweepCenter As Float = -0.2 + ((1.0 - SweepPos) * 1.4)
+	Dim bandWidth As Float = 0.42
+
+	Dim curX As Float = startX
+	For i = 0 To txt.Length - 1
+		Dim ch As String = txt.CharAt(i)
+		Dim chW As Float = cvs.MeasureStringWidth(ch, tf, fntSizePx)
+
+		Dim col As Int = Colors.White
+
+		If isJumpingSweep Then
+			Dim charCenterX As Float = curX + (chW / 2)
+			Dim normX As Float = 0.5
+			If totalW > 0 Then normX = (charCenterX - startX) / totalW
+
+			Dim dist As Float = Abs(normX - sweepCenter)
+			If dist <= bandWidth Then
+				Dim localT As Float = Max(0, Min(1, (normX - (sweepCenter - bandWidth)) / (bandWidth * 2)))
+				col = HueToColor((localT * 300) + (i * 35), 0.92, 0.96)
+			End If
+		End If
+
+		cvs.DrawText(ch, Round(curX), baseY, tf, fntSizePx, col, "LEFT")
+		curX = curX + chW
+	Next
+
+	pnlTitleCanvas.SetBackgroundImage(bmp)
+End Sub
+
+Sub BuildLiveSection
+	Dim sidePad As Int = Max(8dip, Min(14dip, 3%x))
+	Dim contentW As Int = 100%x - (sidePad * 2)
+
+	iLiveBaseTop = Max(34dip, Min(40dip, 4.5%y))
+	Dim liveH As Int = Max(117dip, Min(143dip, Round(15%y + 5dip)))
+	Dim liveSize As Float = Max(23, Min(29, (liveH / 4.25dip)))
+	pnlLiveCanvas.Initialize("")
+	pnlLiveCanvas.Color = Colors.White
+	pnlMainContent.AddView(pnlLiveCanvas, sidePad, iLiveBaseTop, contentW, liveH)
+
+	lblLiveNum.Initialize("")
+	lblLiveNum.Text = "--"
+	lblLiveNum.TextColor = Colors.Transparent
+	lblLiveNum.TextSize = liveSize
+	lblLiveNum.Typeface = Typeface.DEFAULT_BOLD
+	lblLiveNum.Gravity = Gravity.CENTER
+	pnlMainContent.AddView(lblLiveNum, sidePad, iLiveBaseTop, contentW, liveH)
+
+	Dim metaTop As Int = iLiveBaseTop + liveH + Max(5dip, Min(8dip, 0.8%y))
+	Dim metaH As Int = Max(24dip, Min(28dip, 3%y))
+	Dim iconW As Int = 20dip
+
+	lblStatusIcon.Initialize("")
+	lblStatusIcon.Text = ""
+	lblStatusIcon.Gravity = Gravity.CENTER
+	pnlMainContent.AddView(lblStatusIcon, 0, metaTop + ((metaH - iconW) / 2), iconW, iconW)
+
+	lblUpdatedTime.Initialize("")
+	lblUpdatedTime.Text = "Loading..."
+	lblUpdatedTime.TextColor = Colors.RGB(17, 24, 39)
+	lblUpdatedTime.TextSize = 11
+	lblUpdatedTime.Typeface = Typeface.DEFAULT_BOLD
+	lblUpdatedTime.Gravity = Gravity.CENTER_VERTICAL
+	pnlMainContent.AddView(lblUpdatedTime, 0, metaTop, 100%x, metaH)
+
+	CenterUpdatedStatusRow
+	UpdateStatusIconDisplay
+End Sub
+
+Sub BuildHolidayBannerLabel
+	Dim sidePad As Int = Max(8dip, Min(14dip, 3%x))
+	Dim contentW As Int = 100%x - (sidePad * 2)
+	Dim bannerH As Int = 26dip
+	Dim bannerTop As Int = Max(4dip, iLiveBaseTop - bannerH - 4dip)
+
+	lblHolidayBanner.Initialize("")
+	lblHolidayBanner.Text = ""
+	lblHolidayBanner.TextColor = Colors.RGB(220, 38, 38)
+	lblHolidayBanner.TextSize = 10
+	lblHolidayBanner.Typeface = Typeface.DEFAULT_BOLD
+	lblHolidayBanner.Gravity = Gravity.CENTER
+	lblHolidayBanner.Visible = False
+	pnlMainContent.AddView(lblHolidayBanner, sidePad, bannerTop, contentW, bannerH)
+End Sub
+
+Sub CenterUpdatedStatusRow
+	If lblStatusIcon.IsInitialized = False Or lblUpdatedTime.IsInitialized = False Then Return
+
+	Dim cvs As Canvas
+	Dim bmp As Bitmap
+	bmp.InitializeMutable(10dip, 10dip)
+	cvs.Initialize2(bmp)
+
+	Dim scale As Float = GetDeviceLayoutValues.Scale
+	Dim fntPx As Float = lblUpdatedTime.TextSize * scale
+	Dim txtW As Int = Ceil(cvs.MeasureStringWidth(lblUpdatedTime.Text, lblUpdatedTime.Typeface, fntPx)) + 2dip
+
+	Dim iconW As Int = lblStatusIcon.Width
+	Dim gapW As Int = 10dip
+	Dim parentW As Int = pnlMainContent.Width
+	If parentW <= 0 Then parentW = 100%x
+
+	Dim maxTextW As Int = Max(40dip, parentW - 24dip - iconW - gapW)
+	txtW = Min(txtW, maxTextW)
+
+	Dim totalW As Int = iconW + gapW + txtW
+	Dim startX As Int = Round((parentW - totalW) / 2) + 14dip
+
+	lblStatusIcon.Left = startX
+	lblUpdatedTime.Left = startX + iconW + gapW
+	lblUpdatedTime.Width = txtW
+End Sub
+
+Sub UpdateStatusIconDisplay
+	If bIsClosed Then
+		tmrIconSpin.Enabled = False
+		DrawCheckmarkIcon(lblStatusIcon)
+	Else
+		DrawCycleArrowIcon(lblStatusIcon, fIconAngle)
+		tmrIconSpin.Enabled = True
+	End If
+End Sub
+
+Sub DrawCheckmarkIcon(TargetLbl As Label)
+	If TargetLbl.IsInitialized = False Or TargetLbl.Width <= 0 Or TargetLbl.Height <= 0 Then Return
+
+	Dim w As Int = TargetLbl.Width
+	Dim h As Int = TargetLbl.Height
+	Dim ss As Int = 4
+	Dim bmpHi As Bitmap
+	bmpHi.InitializeMutable(w * ss, h * ss)
+
+	Dim cvs As Canvas
+	cvs.Initialize2(bmpHi)
+	cvs.DrawColor(Colors.Transparent)
+
+	Dim strokeW As Float = 2.6dip * ss
+	Dim colCheck As Int = Colors.RGB(22, 163, 74)
+
+	Dim x1 As Float = (w * ss) * 0.22
+	Dim y1 As Float = (h * ss) * 0.54
+	Dim x2 As Float = (w * ss) * 0.43
+	Dim y2 As Float = (h * ss) * 0.76
+	Dim x3 As Float = (w * ss) * 0.80
+	Dim y3 As Float = (h * ss) * 0.28
+
+	cvs.DrawLine(x1, y1, x2, y2, colCheck, strokeW)
+	cvs.DrawLine(x2, y2, x3, y3, colCheck, strokeW)
+
+	Dim bmpSmooth As Bitmap = bmpHi.Resize(w, h, True)
+	Dim bd As BitmapDrawable
+	bd.Initialize(bmpSmooth)
+	bd.Gravity = Gravity.FILL
+	TargetLbl.Background = bd
+End Sub
+
+Sub tmrIconSpin_Tick
+	If bIsClosed Then
+		tmrIconSpin.Enabled = False
+		DrawCheckmarkIcon(lblStatusIcon)
+		Return
+	End If
+	fIconAngle = (fIconAngle + 10) Mod 360
+	DrawCycleArrowIcon(lblStatusIcon, fIconAngle)
+End Sub
+
+Sub DrawCycleArrowIcon(TargetLbl As Label, AngleDeg As Float)
+	If TargetLbl.IsInitialized = False Or TargetLbl.Width <= 0 Or TargetLbl.Height <= 0 Then Return
+
+	Dim w As Int = TargetLbl.Width
+	Dim h As Int = TargetLbl.Height
+	Dim ss As Int = 4
+	Dim hw As Int = w * ss
+	Dim hh As Int = h * ss
+
+	Dim bmpHi As Bitmap
+	bmpHi.InitializeMutable(hw, hh)
+
+	Dim cvs As Canvas
+	cvs.Initialize2(bmpHi)
+	cvs.DrawColor(Colors.Transparent)
+
+	Dim cx As Float = hw / 2
+	Dim cy As Float = hh / 2
+	Dim r As Float = (Min(hw, hh) * 0.35)
+	Dim strokeW As Float = 2.3dip * ss
+	Dim colArrow As Int = Colors.RGB(217, 92, 16)
+	Dim steps As Int = 72
+	Dim headLen As Float = Max(4.5dip * ss, r * 0.65)
+	Dim pi As Float = 3.14159265
+
+	Dim prevX As Float = 0
+	Dim prevY As Float = 0
+	For i = 0 To steps
+		Dim deg1 As Float = AngleDeg - 155 + ((135.0 * i) / steps)
+		Dim rad1 As Float = deg1 * pi / 180
+		Dim px1 As Float = cx + (Cos(rad1) * r)
+		Dim py1 As Float = cy + (Sin(rad1) * r)
+		If i > 0 Then
+			cvs.DrawLine(prevX, prevY, px1, py1, colArrow, strokeW)
+		End If
+		prevX = px1
+		prevY = py1
+	Next
+
+	Dim endDeg1 As Float = AngleDeg - 20
+	Dim endRad1 As Float = endDeg1 * pi / 180
+	Dim tip1X As Float = cx + (Cos(endRad1) * r)
+	Dim tip1Y As Float = cy + (Sin(endRad1) * r)
+	Dim tan1 As Float = endRad1 + (pi / 2)
+	cvs.DrawLine(tip1X, tip1Y, tip1X - (Cos(tan1 - 0.55) * headLen), tip1Y - (Sin(tan1 - 0.55) * headLen), colArrow, strokeW)
+	cvs.DrawLine(tip1X, tip1Y, tip1X - (Cos(tan1 + 0.55) * headLen), tip1Y - (Sin(tan1 + 0.55) * headLen), colArrow, strokeW)
+
+	For i = 0 To steps
+		Dim deg2 As Float = AngleDeg + 25 + ((135.0 * i) / steps)
+		Dim rad2 As Float = deg2 * pi / 180
+		Dim px2 As Float = cx + (Cos(rad2) * r)
+		Dim py2 As Float = cy + (Sin(rad2) * r)
+		If i > 0 Then
+			cvs.DrawLine(prevX, prevY, px2, py2, colArrow, strokeW)
+		End If
+		prevX = px2
+		prevY = py2
+	Next
+
+	Dim endDeg2 As Float = AngleDeg + 160
+	Dim endRad2 As Float = endDeg2 * pi / 180
+	Dim tip2X As Float = cx + (Cos(endRad2) * r)
+	Dim tip2Y As Float = cy + (Sin(endRad2) * r)
+	Dim tan2 As Float = endRad2 + (pi / 2)
+	cvs.DrawLine(tip2X, tip2Y, tip2X - (Cos(tan2 - 0.55) * headLen), tip2Y - (Sin(tan2 - 0.55) * headLen), colArrow, strokeW)
+	cvs.DrawLine(tip2X, tip2Y, tip2X - (Cos(tan2 + 0.55) * headLen), tip2Y - (Sin(tan2 + 0.55) * headLen), colArrow, strokeW)
+
+	Dim bmpSmooth As Bitmap = bmpHi.Resize(w, h, True)
+	Dim bd As BitmapDrawable
+	bd.Initialize(bmpSmooth)
+	bd.Gravity = Gravity.FILL
+	TargetLbl.Background = bd
+End Sub
+
+Sub BuildSessionCards
+	Dim sidePad As Int = Max(10dip, Min(14dip, 3.2%x))
+	Dim gapX As Int = Max(6dip, Min(9dip, 1.8%x))
+	Dim cardW As Int = (100%x - (sidePad * 2) - gapX) / 2
+	Dim cardH As Int = Max(160dip, Min(178dip, 22%y)) - 10dip
+	Dim topY As Int = lblUpdatedTime.Top + lblUpdatedTime.Height + Max(10dip, Min(14dip, 1.4%y))
+
+	Dim badgeW As Int = Max(82dip, Min(102dip, cardW * 0.54))
+	Dim badgeH As Int = 28dip
+
+	Dim svTitleH As Int = 12dip
+	Dim svValH As Int = 34dip
+	Dim svValTop As Int = cardH - svValH - 4dip
+	iSvValBaseTop = svValTop
+	Dim svTitleTop As Int = svValTop - svTitleH - 2dip
+
+	Dim numTop As Int = badgeH - 2dip
+	Dim numH As Int = Max(34dip, svTitleTop - numTop - 2dip)
+
+	Dim innerPad As Int = 3dip
+	Dim midGap As Int = 4dip
+	Dim colW As Int = (cardW - (innerPad * 2) - midGap) / 2
+	Dim leftColX As Int = innerPad
+	Dim rightColX As Int = innerPad + colW + midGap
+
+	pnlCard1200.Initialize("")
+	pnlCard1200.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 22dip)
+	pnlMainContent.AddView(pnlCard1200, sidePad, topY, cardW, cardH)
+	SetCardShadow(pnlCard1200, 6dip)
+
+	lblBadge1200.Initialize("")
+	lblBadge1200.Text = "12:01 PM"
+	lblBadge1200.TextColor = Colors.RGB(17, 24, 39)
+	lblBadge1200.TextSize = 9.5
+	lblBadge1200.Typeface = Typeface.DEFAULT_BOLD
+	lblBadge1200.Gravity = Gravity.CENTER
+	lblBadge1200.Background = MakeCornerBadgeDrawable(Colors.RGB(248, 193, 86), 20dip)
+	pnlCard1200.AddView(lblBadge1200, 0, 0, badgeW, badgeH)
+
+	lblNum1200.Initialize("")
+	lblNum1200.Text = "--"
+	lblNum1200.TextColor = Colors.White
+	lblNum1200.TextSize = 36
+	lblNum1200.Typeface = Typeface.DEFAULT_BOLD
+	lblNum1200.Gravity = Gravity.CENTER
+	pnlCard1200.AddView(lblNum1200, 2dip, numTop, cardW - 4dip, numH)
+
+	lblSet1200Title.Initialize("")
+	lblSet1200Title.Text = "SET"
+	lblSet1200Title.TextColor = Colors.RGB(203, 213, 225)
+	lblSet1200Title.TextSize = 7.5
+	lblSet1200Title.Gravity = Bit.Or(Gravity.CENTER_HORIZONTAL, Gravity.TOP)
+	pnlCard1200.AddView(lblSet1200Title, leftColX, svTitleTop, colW, svTitleH)
+
+	pnlSet1200Val.Initialize("")
+	pnlSet1200Val.Color = Colors.Transparent
+	pnlCard1200.AddView(pnlSet1200Val, leftColX, svValTop, colW, svValH)
+
+	lblVal1200Title.Initialize("")
+	lblVal1200Title.Text = "VALUE"
+	lblVal1200Title.TextColor = Colors.RGB(203, 213, 225)
+	lblVal1200Title.TextSize = 7.5
+	lblVal1200Title.Gravity = Bit.Or(Gravity.CENTER_HORIZONTAL, Gravity.TOP)
+	pnlCard1200.AddView(lblVal1200Title, rightColX, svTitleTop, colW, svTitleH)
+
+	pnlVal1200Val.Initialize("")
+	pnlVal1200Val.Color = Colors.Transparent
+	pnlCard1200.AddView(pnlVal1200Val, rightColX, svValTop, colW, svValH)
+
+	Dim xRightCard As Int = sidePad + cardW + gapX
+	pnlCard430.Initialize("")
+	pnlCard430.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 22dip)
+	pnlMainContent.AddView(pnlCard430, xRightCard, topY, cardW, cardH)
+	SetCardShadow(pnlCard430, 6dip)
+
+	lblBadge430.Initialize("")
+	lblBadge430.Text = "04:30 PM"
+	lblBadge430.TextColor = Colors.RGB(17, 24, 39)
+	lblBadge430.TextSize = 9.5
+	lblBadge430.Typeface = Typeface.DEFAULT_BOLD
+	lblBadge430.Gravity = Gravity.CENTER
+	lblBadge430.Background = MakeCornerBadgeDrawable(Colors.RGB(248, 193, 86), 20dip)
+	pnlCard430.AddView(lblBadge430, cardW - badgeW, 0, badgeW, badgeH)
+
+	lblNum430.Initialize("")
+	lblNum430.Text = "--"
+	lblNum430.TextColor = Colors.White
+	lblNum430.TextSize = 36
+	lblNum430.Typeface = Typeface.DEFAULT_BOLD
+	lblNum430.Gravity = Gravity.CENTER
+	pnlCard430.AddView(lblNum430, 2dip, numTop, cardW - 4dip, numH)
+
+	lblSet430Title.Initialize("")
+	lblSet430Title.Text = "SET"
+	lblSet430Title.TextColor = Colors.RGB(203, 213, 225)
+	lblSet430Title.TextSize = 7.5
+	lblSet430Title.Gravity = Bit.Or(Gravity.CENTER_HORIZONTAL, Gravity.TOP)
+	pnlCard430.AddView(lblSet430Title, leftColX, svTitleTop, colW, svTitleH)
+
+	pnlSet430Val.Initialize("")
+	pnlSet430Val.Color = Colors.Transparent
+	pnlCard430.AddView(pnlSet430Val, leftColX, svValTop, colW, svValH)
+
+	lblVal430Title.Initialize("")
+	lblVal430Title.Text = "VALUE"
+	lblVal430Title.TextColor = Colors.RGB(203, 213, 225)
+	lblVal430Title.TextSize = 7.5
+	lblVal430Title.Gravity = Bit.Or(Gravity.CENTER_HORIZONTAL, Gravity.TOP)
+	pnlCard430.AddView(lblVal430Title, rightColX, svTitleTop, colW, svTitleH)
+
+	pnlVal430Val.Initialize("")
+	pnlVal430Val.Color = Colors.Transparent
+	pnlCard430.AddView(pnlVal430Val, rightColX, svValTop, colW, svValH)
+End Sub
+
+Sub BuildModernInternetAndTW
+	Dim sidePad As Int = Max(10dip, Min(14dip, 3.2%x))
+	Dim gapX As Int = Max(6dip, Min(9dip, 1.8%x))
+	Dim totalW As Int = 100%x - (sidePad * 2) - gapX
+
+	Dim miW As Int = Round(totalW * 0.65)
+	Dim twW As Int = totalW - miW
+	Dim botTop As Int = pnlCard1200.Top + pnlCard1200.Height + Max(7dip, Min(11dip, 1.1%y))
+	Dim botH As Int = Max(125dip, Min(143dip, 17%y)) - 13dip
+
+	pnlCardMI.Initialize("")
+	pnlCardMI.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 22dip)
+	pnlMainContent.AddView(pnlCardMI, sidePad, botTop, miW, botH)
+	SetCardShadow(pnlCardMI, 6dip)
+
+	Dim badgeW As Int = Max(74dip, Min(92dip, miW * 0.35))
+	Dim badgeH As Int = 28dip
+	Dim dataAreaLeft As Int = badgeW + 6dip
+	Dim dataAreaW As Int = Max(60dip, miW - dataAreaLeft - 6dip)
+	Dim colW As Int = dataAreaW / 2
+	Dim modX As Int = dataAreaLeft
+	Dim netX As Int = dataAreaLeft + colW
+
+	Dim hdrTop As Int = 4dip
+	Dim hdrH As Int = 17dip
+
+	lblHdrModern.Initialize("")
+	lblHdrModern.Text = "Modern"
+	lblHdrModern.TextColor = Colors.White
+	lblHdrModern.TextSize = 9
+	lblHdrModern.Gravity = Gravity.CENTER
+	pnlCardMI.AddView(lblHdrModern, modX, hdrTop, colW, hdrH)
+
+	lblHdrInternet.Initialize("")
+	lblHdrInternet.Text = "Internet"
+	lblHdrInternet.TextColor = Colors.White
+	lblHdrInternet.TextSize = 9
+	lblHdrInternet.Gravity = Gravity.CENTER
+	pnlCardMI.AddView(lblHdrInternet, netX, hdrTop, colW, hdrH)
+
+	Dim row1Y As Int = hdrTop + hdrH + 4dip
+	Dim rowH As Int = Max(30dip, (botH - row1Y - 9dip) / 2)
+	Dim badge1Y As Int = row1Y + ((rowH - badgeH) / 2)
+
+	lblBadge930.Initialize("")
+	lblBadge930.Text = "9:30 AM"
+	lblBadge930.TextColor = Colors.RGB(17, 24, 39)
+	lblBadge930.TextSize = 8.5
+	lblBadge930.Typeface = Typeface.DEFAULT_BOLD
+	lblBadge930.Gravity = Gravity.CENTER
+	lblBadge930.Background = MakePillDrawable(Colors.RGB(248, 193, 86), 14dip)
+	pnlCardMI.AddView(lblBadge930, 8dip, badge1Y, badgeW, badgeH)
+
+	lblModern930.Initialize("")
+	lblModern930.Text = "--"
+	lblModern930.TextColor = Colors.White
+	lblModern930.TextSize = 16
+	lblModern930.Typeface = Typeface.DEFAULT_BOLD
+	lblModern930.Gravity = Gravity.CENTER
+	pnlCardMI.AddView(lblModern930, modX, row1Y, colW, rowH)
+
+	lblInternet930.Initialize("")
+	lblInternet930.Text = "--"
+	lblInternet930.TextColor = Colors.White
+	lblInternet930.TextSize = 16
+	lblInternet930.Typeface = Typeface.DEFAULT_BOLD
+	lblInternet930.Gravity = Gravity.CENTER
+	pnlCardMI.AddView(lblInternet930, netX, row1Y, colW, rowH)
+
+	Dim row2Y As Int = row1Y + rowH + 4dip
+	Dim badge2Y As Int = row2Y + ((rowH - badgeH) / 2)
+
+	lblBadge200.Initialize("")
+	lblBadge200.Text = "2:00 PM"
+	lblBadge200.TextColor = Colors.RGB(17, 24, 39)
+	lblBadge200.TextSize = 8.5
+	lblBadge200.Typeface = Typeface.DEFAULT_BOLD
+	lblBadge200.Gravity = Gravity.CENTER
+	lblBadge200.Background = MakePillDrawable(Colors.RGB(248, 193, 86), 14dip)
+	pnlCardMI.AddView(lblBadge200, 8dip, badge2Y, badgeW, badgeH)
+
+	lblModern200.Initialize("")
+	lblModern200.Text = "--"
+	lblModern200.TextColor = Colors.White
+	lblModern200.TextSize = 16
+	lblModern200.Typeface = Typeface.DEFAULT_BOLD
+	lblModern200.Gravity = Gravity.CENTER
+	pnlCardMI.AddView(lblModern200, modX, row2Y, colW, rowH)
+
+	lblInternet200.Initialize("")
+	lblInternet200.Text = "--"
+	lblInternet200.TextColor = Colors.White
+	lblInternet200.TextSize = 16
+	lblInternet200.Typeface = Typeface.DEFAULT_BOLD
+	lblInternet200.Gravity = Gravity.CENTER
+	pnlCardMI.AddView(lblInternet200, netX, row2Y, colW, rowH)
+
+	Dim xTW As Int = sidePad + miW + gapX
+	pnlCardTW.Initialize("")
+	pnlCardTW.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 22dip)
+	pnlMainContent.AddView(pnlCardTW, xTW, botTop, twW, botH)
+	SetCardShadow(pnlCardTW, 6dip)
+
+	lblHdrTW.Initialize("")
+	lblHdrTW.Text = "TW"
+	lblHdrTW.TextColor = Colors.White
+	lblHdrTW.TextSize = 9.5
+	lblHdrTW.Typeface = Typeface.DEFAULT_BOLD
+	lblHdrTW.Gravity = Gravity.CENTER
+	pnlCardTW.AddView(lblHdrTW, 6dip, hdrTop, twW - 12dip, hdrH)
+
+	Dim twNumTop As Int = hdrTop + hdrH + 4dip
+	Dim twTimeH As Int = 20dip
+	Dim twNumH As Int = Max(36dip, botH - twNumTop - twTimeH - 8dip)
+
+	lblNumTW1.Initialize("")
+	lblNumTW1.Text = "--"
+	lblNumTW1.TextColor = Colors.White
+	lblNumTW1.TextSize = 30
+	lblNumTW1.Typeface = Typeface.DEFAULT_BOLD
+	lblNumTW1.Gravity = Gravity.CENTER
+	pnlCardTW.AddView(lblNumTW1, 4dip, twNumTop, twW - 8dip, twNumH)
+
+	lblTimeTW1.Initialize("")
+	lblTimeTW1.Text = "12:03"
+	lblTimeTW1.TextColor = Colors.RGB(203, 213, 225)
+	lblTimeTW1.TextSize = 8.5
+	lblTimeTW1.Gravity = Gravity.CENTER
+	pnlCardTW.AddView(lblTimeTW1, 4dip, twNumTop + twNumH, twW - 8dip, twTimeH)
+End Sub
+
+Sub Build3DCard
+	Dim sidePad As Int = Max(10dip, Min(14dip, 3.2%x))
+	Dim fullW As Int = 100%x - (sidePad * 2)
+	Dim card3DTop As Int = pnlCardMI.Top + pnlCardMI.Height + Max(7dip, Min(11dip, 1.1%y))
+	Dim card3DH As Int = Max(109dip, Min(127dip, 15.2%y)) - 13dip
+
+	pnlCard3D.Initialize("")
+	pnlCard3D.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 22dip)
+	pnlMainContent.AddView(pnlCard3D, sidePad, card3DTop, fullW, card3DH)
+	SetCardShadow(pnlCard3D, 6dip)
+
+	Dim sideBtnW As Int = Max(68dip, Min(90dip, fullW * 0.24))
+	Dim centerX As Int = sideBtnW + 4dip
+	Dim centerW As Int = Max(80dip, fullW - (centerX * 2))
+	Dim calBoxSize As Int = 44dip
+	Dim calBoxLeft As Int = (sideBtnW - calBoxSize) / 2
+
+	pnlBtn2D.Initialize("pnlBtn2D")
+	pnlBtn2D.Color = Colors.Transparent
+	pnlCard3D.AddView(pnlBtn2D, 4dip, 4dip, sideBtnW, card3DH - 8dip)
+
+	pnlIcon2D.Initialize("")
+	pnlIcon2D.Color = Colors.Transparent
+	pnlBtn2D.AddView(pnlIcon2D, calBoxLeft, 6dip, calBoxSize, calBoxSize)
+	DrawCalendarIcon(pnlIcon2D)
+
+	lblText2D.Initialize("")
+	lblText2D.Text = "2D"
+	lblText2D.TextColor = Colors.RGB(226, 232, 240)
+	lblText2D.TextSize = 9
+	lblText2D.Gravity = Gravity.CENTER
+	pnlBtn2D.AddView(lblText2D, 0, 50dip, sideBtnW, 24dip)
+
+	Dim centerH As Int = card3DH - 4dip
+	pnlCenter3D.Initialize("pnlCenter3D")
+	pnlCenter3D.Color = Colors.Transparent
+	pnlCard3D.AddView(pnlCenter3D, centerX, 2dip, centerW, centerH)
+
+	Dim hdr3DH As Int = 15dip
+	Dim date3DH As Int = 20dip
+	Dim date3DTop As Int = centerH - date3DH - 2dip
+	Dim num3DTop As Int = hdr3DH + 1dip
+	Dim num3DH As Int = Max(32dip, date3DTop - num3DTop - 1dip)
+
+	lblHdr3D.Initialize("")
+	lblHdr3D.Text = "3D"
+	lblHdr3D.TextColor = Colors.RGB(226, 232, 240)
+	lblHdr3D.TextSize = 9
+	lblHdr3D.Gravity = Gravity.CENTER
+	pnlCenter3D.AddView(lblHdr3D, 0, 2dip, centerW, hdr3DH)
+
+	lblNum3D.Initialize("")
+	lblNum3D.Text = "--"
+	lblNum3D.TextColor = Colors.White
+	lblNum3D.TextSize = 30
+	lblNum3D.Typeface = Typeface.DEFAULT_BOLD
+	lblNum3D.Gravity = Gravity.CENTER
+	pnlCenter3D.AddView(lblNum3D, 0, num3DTop, centerW, num3DH)
+
+	lblDate3D.Initialize("")
+	lblDate3D.Text = "--"
+	lblDate3D.TextColor = Colors.RGB(226, 232, 240)
+	lblDate3D.TextSize = 8.5
+	lblDate3D.Gravity = Gravity.CENTER
+	pnlCenter3D.AddView(lblDate3D, 0, date3DTop, centerW, date3DH)
+
+	Dim xBtn3D As Int = fullW - sideBtnW - 4dip
+	pnlBtn3D.Initialize("pnlBtn3D")
+	pnlBtn3D.Color = Colors.Transparent
+	pnlCard3D.AddView(pnlBtn3D, xBtn3D, 4dip, sideBtnW, card3DH - 8dip)
+
+	pnlIcon3D.Initialize("")
+	pnlIcon3D.Color = Colors.Transparent
+	pnlBtn3D.AddView(pnlIcon3D, calBoxLeft, 6dip, calBoxSize, calBoxSize)
+	DrawCalendarIcon(pnlIcon3D)
+
+	lblText3D.Initialize("")
+	lblText3D.Text = "3D"
+	lblText3D.TextColor = Colors.RGB(226, 232, 240)
+	lblText3D.TextSize = 9
+	lblText3D.Gravity = Gravity.CENTER
+	pnlBtn3D.AddView(lblText3D, 0, 50dip, sideBtnW, 24dip)
+End Sub
+
+Sub BuildLotteryCard
+	Dim sidePad As Int = Max(10dip, Min(14dip, 3.2%x))
+	Dim fullW As Int = 100%x - (sidePad * 2)
+
+	Dim hdrTop As Int = pnlCard3D.Top + pnlCard3D.Height + 6dip
+	Dim hdrH As Int = 26dip
+	lblHdrLottery.Initialize("")
+	lblHdrLottery.Text = "Lottery"
+	lblHdrLottery.TextColor = Colors.RGB(11, 52, 77)
+	lblHdrLottery.TextSize = 14
+	lblHdrLottery.Typeface = Typeface.DEFAULT_BOLD
+	lblHdrLottery.Gravity = Gravity.CENTER
+	pnlMainContent.AddView(lblHdrLottery, sidePad, hdrTop, fullW, hdrH)
+
+	Dim cardTop As Int = hdrTop + hdrH + 4dip
+	Dim cardH As Int = 62dip
+	pnlCardLottery.Initialize("")
+	pnlCardLottery.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 20dip)
+	pnlMainContent.AddView(pnlCardLottery, sidePad, cardTop, fullW, cardH)
+	SetCardShadow(pnlCardLottery, 6dip)
+
+	Dim padX As Int = 10dip
+	Dim gapX As Int = 8dip
+	Dim btnW As Int = (fullW - (padX * 2) - (gapX * 2)) / 3
+	Dim btnH As Int = 40dip
+	Dim btnTop As Int = (cardH - btnH) / 2
+
+	btnLotMyanmar.Initialize("btnLotMyanmar")
+	btnLotMyanmar.Text = "MYANMAR"
+	btnLotMyanmar.TextColor = Colors.White
+	btnLotMyanmar.TextSize = 9.5
+	btnLotMyanmar.Typeface = Typeface.DEFAULT_BOLD
+	btnLotMyanmar.Background = MakeLotteryBtnDrawable
+	pnlCardLottery.AddView(btnLotMyanmar, padX, btnTop, btnW, btnH)
+
+	btnLotThai.Initialize("btnLotThai")
+	btnLotThai.Text = "THAI"
+	btnLotThai.TextColor = Colors.White
+	btnLotThai.TextSize = 9.5
+	btnLotThai.Typeface = Typeface.DEFAULT_BOLD
+	btnLotThai.Background = MakeLotteryBtnDrawable
+	pnlCardLottery.AddView(btnLotThai, padX + btnW + gapX, btnTop, btnW, btnH)
+
+	btnLotSingapore.Initialize("btnLotSingapore")
+	btnLotSingapore.Text = "SINGAPORE"
+	btnLotSingapore.TextColor = Colors.White
+	btnLotSingapore.TextSize = 9
+	btnLotSingapore.Typeface = Typeface.DEFAULT_BOLD
+	btnLotSingapore.Background = MakeLotteryBtnDrawable
+	pnlCardLottery.AddView(btnLotSingapore, padX + (btnW + gapX) * 2, btnTop, btnW, btnH)
+End Sub
+
+Sub MakeLotteryBtnDrawable As ColorDrawable
+	Dim cd As ColorDrawable
+	cd.Initialize2(Colors.RGB(11, 52, 77), 10dip, 1.5dip, Colors.White)
+	Return cd
+End Sub
+
+' =========================================================
+' Lottery Pop-up (Myanmar, Thai, Singapore)
+' =========================================================
+Sub BuildLotteryPopup
+	pnlLotPopupOverlay.Initialize("pnlLotPopupOverlay")
+	pnlLotPopupOverlay.Color = Colors.ARGB(155, 0, 0, 0)
+	pnlLotPopupOverlay.Visible = False
+	Activity.AddView(pnlLotPopupOverlay, 0, 0, 100%x, 100%y)
+
+	Dim boxW As Int = Min(430dip, 100%x - 18dip)
+	Dim boxH As Int = Min(680dip, 88%y)
+	Dim boxLeft As Int = (100%x - boxW) / 2
+	Dim boxTop As Int = (100%y - boxH) / 2
+	Dim hdrH As Int = 48dip
+
+	pnlLotPopupBox.Initialize("pnlLotPopupBox")
+	pnlLotPopupBox.Background = MakeCardDrawable(Colors.RGB(241, 245, 249), 20dip)
+	pnlLotPopupOverlay.AddView(pnlLotPopupBox, boxLeft, boxTop, boxW, boxH)
+	SetCardShadow(pnlLotPopupBox, 8dip)
+
+	pnlLotPopupHeader.Initialize("")
+	pnlLotPopupHeader.Color = Colors.RGB(11, 52, 77)
+	pnlLotPopupBox.AddView(pnlLotPopupHeader, 0, 0, boxW, hdrH)
+
+	lblLotPopupTitle.Initialize("")
+	lblLotPopupTitle.Text = "Lottery Results"
+	lblLotPopupTitle.TextColor = Colors.White
+	lblLotPopupTitle.TextSize = 11.5
+	lblLotPopupTitle.Typeface = Typeface.DEFAULT_BOLD
+	lblLotPopupTitle.Gravity = Gravity.CENTER_VERTICAL
+	pnlLotPopupHeader.AddView(lblLotPopupTitle, 16dip, 0, boxW - 60dip, hdrH)
+
+	btnCloseLotPopup.Initialize("btnCloseLotPopup")
+	btnCloseLotPopup.Text = "×"
+	btnCloseLotPopup.TextColor = Colors.White
+	btnCloseLotPopup.TextSize = 15
+	btnCloseLotPopup.Typeface = Typeface.DEFAULT_BOLD
+	btnCloseLotPopup.Color = Colors.Transparent
+	pnlLotPopupHeader.AddView(btnCloseLotPopup, boxW - 46dip, 0, 44dip, hdrH)
+
+	svLottery.Initialize(boxH - hdrH)
+	svLottery.Color = Colors.RGB(241, 245, 249)
+	pnlLotPopupBox.AddView(svLottery, 0, hdrH, boxW, boxH - hdrH)
+End Sub
+
+Sub ShowLotteryPopup(LotKey As String, TitleText As String, TargetUrl As String)
+	If TargetUrl.Trim = "" Then
+		If bApiConfigLoaded = False Then FetchApiConfig
+		ToastMessageShow(TitleText & " link မရရှိသေးပါ။", False)
+		Return
+	End If
+	sCurrentLotKey = LotKey
+	lblLotPopupTitle.Text = TitleText
+	mLotCollapsed.Initialize
+	pnlLotPopupOverlay.BringToFront
+	pnlLotPopupOverlay.Visible = True
+	RenderLotteryMessage("Loading " & TitleText & "...")
+
+	Dim sep As String = "?"
+	If TargetUrl.Contains("?") Then sep = "&"
+	Dim j As HttpJob
+	j.Initialize("JobLottery", Me)
+	j.Tag = LotKey
+	j.Download(TargetUrl & sep & "t=" & DateTime.Now)
+End Sub
+
+Sub HideLotteryPopup
+	If pnlLotPopupOverlay.IsInitialized Then pnlLotPopupOverlay.Visible = False
+	If svLottery.IsInitialized Then
+		svLottery.Panel.RemoveAllViews
+		svLottery.ScrollPosition = 0
+	End If
+End Sub
+
+Sub RenderLotteryMessage(Msg As String)
+	Dim inner As Panel = svLottery.Panel
+	inner.RemoveAllViews
+	Dim lblMsg As Label
+	lblMsg.Initialize("")
+	lblMsg.Text = Msg
+	lblMsg.TextColor = Colors.RGB(75, 85, 99)
+	lblMsg.TextSize = 10
+	lblMsg.Gravity = Gravity.CENTER
+	inner.AddView(lblMsg, 12dip, 24dip, svLottery.Width - 24dip, 60dip)
+	svLottery.Panel.Height = Max(svLottery.Height, 100dip)
+	svLottery.ScrollPosition = 0
+End Sub
+
+Sub ParseLotteryJson(LotKey As String, RawText As String)
+	If pnlLotPopupOverlay.IsInitialized = False Or pnlLotPopupOverlay.Visible = False Then Return
+	Try
+		Dim trimmed As String = RawText.Trim
+		If trimmed.StartsWith("{") = False Then
+			RenderLotteryMessage("ဒေတာ ပုံစံ မမှန်ပါ။")
+			Return
+		End If
+
+		Dim p As JSONParser
+		p.Initialize(trimmed)
+		Dim obj As Map = p.NextObject
+
+		Select LotKey
+			Case "myanmar"
+				mMyanmarData = obj
+				RenderMyanmarLotteryUI("")
+			Case "thai"
+				mThaiData = obj
+				mLotCollapsed.Put("fourth_prize", True)
+				mLotCollapsed.Put("fifth_prize", True)
+				RenderThaiLotteryUI("")
+			Case "singapore"
+				mSingaporeData = obj
+				mLotCollapsed.Put("gift", True)
+				mLotCollapsed.Put("consolation", True)
+				mLotCollapsed.Put("participation", True)
+				RenderSingaporeLotteryUI("")
+		End Select
+	Catch
+		RenderLotteryMessage("Parse Error: " & LastException.Message)
+	End Try
+End Sub
+
+' ----- Myanmar Aung Bar Lay UI -----
+Sub RenderMyanmarLotteryUI(SearchQuery As String)
+	If mMyanmarData.IsInitialized = False Or mMyanmarData.Size = 0 Then
+		RenderLotteryMessage("ထီပေါက်စဉ် အချက်အလက် မရှိပါ။")
+		Return
+	End If
+
+	Dim inner As Panel = svLottery.Panel
+	inner.RemoveAllViews
+	Dim w As Int = svLottery.Width
+	Dim padX As Int = 10dip
+	Dim cardW As Int = w - (padX * 2)
+	Dim colDark As Int = Colors.RGB(15, 23, 42)
+	Dim colAmber As Int = Colors.RGB(217, 119, 6)
+	Dim colGold As Int = Colors.RGB(251, 191, 36)
+	Dim curY As Int = 0
+
+	' Header Banner
+	Dim bannerH As Int = 112dip
+	Dim pnlBanner As Panel
+	pnlBanner.Initialize("")
+	pnlBanner.Color = colDark
+	inner.AddView(pnlBanner, 0, curY, w, bannerH)
+
+	Dim bLine As Panel
+	bLine.Initialize("")
+	bLine.Color = Colors.RGB(245, 158, 11)
+	pnlBanner.AddView(bLine, 0, bannerH - 4dip, w, 4dip)
+
+	Dim lblBadgeTop As Label
+	lblBadgeTop.Initialize("")
+	lblBadgeTop.Text = "• တရားဝင် ထီပေါက်စဉ် တိုက်စစ်ရန်"
+	lblBadgeTop.TextColor = Colors.RGB(252, 211, 77)
+	lblBadgeTop.TextSize = 8.5
+	lblBadgeTop.Gravity = Gravity.CENTER
+	Dim cdBadge As ColorDrawable
+	cdBadge.Initialize2(Colors.ARGB(55, 245, 158, 11), 12dip, 1dip, colGold)
+	lblBadgeTop.Background = cdBadge
+	Dim bw As Int = Min(215dip, w - 36dip)
+	pnlBanner.AddView(lblBadgeTop, (w - bw) / 2, 10dip, bw, 22dip)
+
+	Dim drawTitle As String = GetFirstAvailableVal(mMyanmarData, Array As String("draw_title", "title", "times", "draw", "name"))
+	If drawTitle = "--" Then drawTitle = "ထီပေါက်စဉ်"
+	Dim lblDrawTitle As Label
+	lblDrawTitle.Initialize("")
+	lblDrawTitle.Text = drawTitle
+	lblDrawTitle.TextColor = colGold
+	lblDrawTitle.TextSize = 15
+	lblDrawTitle.Typeface = Typeface.DEFAULT_BOLD
+	lblDrawTitle.Gravity = Gravity.CENTER
+	pnlBanner.AddView(lblDrawTitle, 8dip, 36dip, w - 16dip, 36dip)
+
+	Dim updTxt As String = GetFirstAvailableVal(mMyanmarData, Array As String("updated_at", "updated", "date", "last_updated"))
+	Dim lblUpd As Label
+	lblUpd.Initialize("")
+	lblUpd.Text = "နောက်ဆုံးအချိန်မီ ပြင်ဆင်ချက်: " & updTxt
+	lblUpd.TextColor = Colors.RGB(148, 163, 184)
+	lblUpd.TextSize = 8
+	lblUpd.Gravity = Gravity.CENTER
+	pnlBanner.AddView(lblUpd, 8dip, 74dip, w - 16dip, 20dip)
+
+	curY = bannerH + 10dip
+
+	' Search Card
+	Dim searchCardH As Int = 104dip
+	Dim pnlSearchCard As Panel
+	pnlSearchCard.Initialize("")
+	pnlSearchCard.Background = MakeCardDrawable(Colors.White, 14dip)
+	inner.AddView(pnlSearchCard, padX, curY, cardW, searchCardH)
+	SetCardShadow(pnlSearchCard, 4dip)
+
+	Dim lblSGuide As Label
+	lblSGuide.Initialize("")
+	lblSGuide.Text = "မိမိထီလက်မှတ် နံပါတ်ကို ရိုက်ထည့်ပြီး တိုက်စစ်ပါ"
+	lblSGuide.TextColor = Colors.RGB(51, 65, 85)
+	lblSGuide.TextSize = 9.5
+	lblSGuide.Typeface = Typeface.DEFAULT_BOLD
+	lblSGuide.Gravity = Gravity.CENTER
+	pnlSearchCard.AddView(lblSGuide, 8dip, 10dip, cardW - 16dip, 22dip)
+
+	Dim btnSW As Int = 88dip
+	Dim edtSW As Int = cardW - 24dip - btnSW - 8dip
+	edtLotSearch.Initialize("edtLotSearch")
+	edtLotSearch.Text = SearchQuery
+	edtLotSearch.Hint = "ဥပမာ - စ ၇၈၁၈၄ (သို့) စ 78184"
+	edtLotSearch.HintColor = Colors.RGB(148, 163, 184)
+	edtLotSearch.TextColor = Colors.RGB(15, 23, 42)
+	edtLotSearch.TextSize = 9.5
+	edtLotSearch.SingleLine = True
+	Dim cdEdt As ColorDrawable
+	cdEdt.Initialize2(Colors.White, 10dip, 1.5dip, Colors.RGB(226, 232, 240))
+	edtLotSearch.Background = cdEdt
+	pnlSearchCard.AddView(edtLotSearch, 12dip, 38dip, edtSW, 38dip)
+
+	Dim btnCheck As Button
+	btnCheck.Initialize("btnLotCheck")
+	btnCheck.Text = "တိုက်စစ်မည်"
+	btnCheck.TextColor = Colors.White
+	btnCheck.TextSize = 9.5
+	btnCheck.Typeface = Typeface.DEFAULT_BOLD
+	btnCheck.Background = MakeCardDrawable(colAmber, 10dip)
+	pnlSearchCard.AddView(btnCheck, 12dip + edtSW + 8dip, 38dip, btnSW, 38dip)
+
+	Dim lblNote As Label
+	lblNote.Initialize("")
+	lblNote.Text = "- မြန်မာဂဏန်း (၀-၉) ဖြင့်ဖြစ်စေ၊ အင်္ဂလိပ်ဂဏန်း (0-9) ဖြင့်ဖြစ်စေ ရိုက်ထည့်စစ်ဆေးနိုင်ပါသည်။"
+	lblNote.TextColor = Colors.RGB(100, 116, 139)
+	lblNote.TextSize = 7.2
+	lblNote.Gravity = Gravity.CENTER
+	pnlSearchCard.AddView(lblNote, 8dip, 80dip, cardW - 16dip, 18dip)
+
+	curY = curY + searchCardH + 12dip
+
+	' Prizes List
+	Dim qNorm As String = NormalizeMyanmarTicket(SearchQuery)
+	Dim matchedCount As Int = 0
+	Dim prizesObj As Object = Null
+	If mMyanmarData.ContainsKey("prizes") Then prizesObj = mMyanmarData.Get("prizes")
+	If prizesObj = Null And mMyanmarData.ContainsKey("data") Then prizesObj = mMyanmarData.Get("data")
+	If prizesObj = Null And mMyanmarData.ContainsKey("results") Then prizesObj = mMyanmarData.Get("results")
+
+	Dim tierIdx As Int = 0
+	If prizesObj <> Null And prizesObj Is List Then
+		Dim pList As List = prizesObj
+		For i = 0 To pList.Size - 1
+			Dim it As Object = pList.Get(i)
+			If it Is Map Then
+				Dim im As Map = it
+				Dim tName As String = GetFirstAvailableVal(im, Array As String("prize_tier", "prize", "title", "tier", "name", "category"))
+				Dim nObj As Object = Null
+				If im.ContainsKey("winning_numbers") Then nObj = im.Get("winning_numbers")
+				If nObj = Null And im.ContainsKey("numbers") Then nObj = im.Get("numbers")
+				If nObj = Null And im.ContainsKey("winners") Then nObj = im.Get("winners")
+				If nObj = Null And im.ContainsKey("tickets") Then nObj = im.Get("tickets")
+				Dim nList As List = ExtractNumbersList(nObj)
+				If nList.Size > 0 Then
+					Dim flt As List = FilterMyanmarNumbers(nList, qNorm)
+					If qNorm = "" Or flt.Size > 0 Then
+						curY = AddMyanmarPrizeCard(inner, tName, nList.Size, flt, qNorm, padX, curY, cardW, tierIdx < 3)
+						matchedCount = matchedCount + flt.Size
+					End If
+					tierIdx = tierIdx + 1
+				End If
+			End If
+		Next
+	Else If prizesObj <> Null And prizesObj Is Map Then
+		Dim pMap As Map = prizesObj
+		For Each k As Object In pMap.Keys
+			Dim nList2 As List = ExtractNumbersList(pMap.Get(k))
+			If nList2.Size > 0 Then
+				Dim flt2 As List = FilterMyanmarNumbers(nList2, qNorm)
+				If qNorm = "" Or flt2.Size > 0 Then
+					curY = AddMyanmarPrizeCard(inner, ("" & k).Trim, nList2.Size, flt2, qNorm, padX, curY, cardW, tierIdx < 3)
+					matchedCount = matchedCount + flt2.Size
+				End If
+				tierIdx = tierIdx + 1
+			End If
+		Next
+	End If
+
+	If qNorm <> "" And matchedCount = 0 Then
+		Dim lblNoMatch As Label
+		lblNoMatch.Initialize("")
+		lblNoMatch.Text = """" & qNorm & """ နံပါတ်သည် ယခုအကြိမ် ထီပေါက်စဉ်တွင် မပါဝင်ပါ။"
+		lblNoMatch.TextColor = Colors.RGB(220, 38, 38)
+		lblNoMatch.TextSize = 10
+		lblNoMatch.Typeface = Typeface.DEFAULT_BOLD
+		lblNoMatch.Gravity = Gravity.CENTER
+		inner.AddView(lblNoMatch, padX, curY + 8dip, cardW, 44dip)
+		curY = curY + 56dip
+	End If
+
+	svLottery.Panel.Height = Max(svLottery.Height, curY + 24dip)
+	svLottery.ScrollPosition = 0
+End Sub
+
+Sub AddMyanmarPrizeCard(ParentPnl As Panel, TierTitle As String, TotalCount As Int, Nums As List, QueryNorm As String, LeftX As Int, StartY As Int, CardW As Int, IsTop As Boolean) As Int
+	Dim hdrH As Int = 40dip
+	Dim pillH As Int = 34dip
+	Dim pillGapX As Int = 6dip
+	Dim pillGapY As Int = 8dip
+	Dim innerPadX As Int = 10dip
+	Dim availW As Int = CardW - (innerPadX * 2)
+
+	Dim cols As Int = 3
+	If Nums.Size = 1 Then
+		cols = 1
+	Else If Nums.Size = 2 Then
+		cols = 2
+	End If
+
+	Dim rows As Int = Ceil(Nums.Size / cols)
+	Dim bodyH As Int = (rows * pillH) + ((rows - 1) * pillGapY) + 22dip
+	Dim totalH As Int = hdrH + bodyH
+
+	Dim hdrBg As Int = Colors.RGB(30, 41, 59)
+	Dim borderCol As Int = Colors.RGB(226, 232, 240)
+	If IsTop Then
+		hdrBg = Colors.RGB(217, 119, 6)
+		borderCol = Colors.RGB(252, 211, 77)
+	End If
+
+	Dim pCard As Panel
+	pCard.Initialize("")
+	Dim cdCard As ColorDrawable
+	cdCard.Initialize2(Colors.White, 14dip, 1dip, borderCol)
+	pCard.Background = cdCard
+	ParentPnl.AddView(pCard, LeftX, StartY, CardW, totalH)
+	SetCardShadow(pCard, 3dip)
+
+	Dim pHdr As Panel
+	pHdr.Initialize("")
+	pHdr.Color = hdrBg
+	pCard.AddView(pHdr, 0, 0, CardW, hdrH)
+
+	Dim lblT As Label
+	lblT.Initialize("")
+	lblT.Text = TierTitle
+	lblT.TextColor = IIf(IsTop, Colors.White, Colors.RGB(251, 191, 36))
+	lblT.TextSize = 10.5
+	lblT.Typeface = Typeface.DEFAULT_BOLD
+	lblT.Gravity = Gravity.CENTER_VERTICAL
+	pHdr.AddView(lblT, 12dip, 0, CardW - 84dip, hdrH)
+
+	Dim lblCnt As Label
+	lblCnt.Initialize("")
+	lblCnt.Text = ToMyanmarDigits("" & TotalCount) & " ဆု"
+	lblCnt.TextColor = IIf(IsTop, Colors.White, Colors.RGB(252, 211, 77))
+	lblCnt.TextSize = 8.5
+	lblCnt.Typeface = Typeface.DEFAULT_BOLD
+	lblCnt.Gravity = Gravity.CENTER
+	Dim cdCnt As ColorDrawable
+	cdCnt.Initialize2(IIf(IsTop, Colors.ARGB(50, 0, 0, 0), Colors.ARGB(50, 245, 158, 11)), 10dip, 0, Colors.Transparent)
+	lblCnt.Background = cdCnt
+	pHdr.AddView(lblCnt, CardW - 68dip, 9dip, 56dip, 22dip)
+
+	Dim pillW As Int = Min(120dip, (availW - ((cols - 1) * pillGapX)) / cols)
+	Dim rowStartY As Int = hdrH + 11dip
+
+	For i = 0 To Nums.Size - 1
+		Dim r As Int = Floor(i / cols)
+		Dim c As Int = i Mod cols
+		Dim itemsInRow As Int = Min(cols, Nums.Size - (r * cols))
+		Dim rowTotalW As Int = (itemsInRow * pillW) + ((itemsInRow - 1) * pillGapX)
+		Dim startX As Int = (CardW - rowTotalW) / 2
+
+		Dim lblN As Label
+		lblN.Initialize("")
+		lblN.Text = ("" & Nums.Get(i)).Trim
+		lblN.TextSize = 10
+		lblN.Typeface = Typeface.DEFAULT_BOLD
+		lblN.Gravity = Gravity.CENTER
+
+		Dim cdPill As ColorDrawable
+		If QueryNorm <> "" Then
+			lblN.TextColor = Colors.RGB(21, 128, 61)
+			cdPill.Initialize2(Colors.RGB(220, 252, 231), 8dip, 1.5dip, Colors.RGB(22, 163, 74))
+		Else
+			lblN.TextColor = Colors.RGB(30, 41, 59)
+			cdPill.Initialize2(Colors.RGB(254, 252, 232), 8dip, 1dip, Colors.RGB(253, 230, 138))
+		End If
+		lblN.Background = cdPill
+		pCard.AddView(lblN, startX + (c * (pillW + pillGapX)), rowStartY + (r * (pillH + pillGapY)), pillW, pillH)
+	Next
+
+	Return StartY + totalH + 12dip
+End Sub
+
+' ----- Thai Government Lottery UI -----
+Sub RenderThaiLotteryUI(Query As String)
+	If mThaiData.IsInitialized = False Then Return
+	Dim inner As Panel = svLottery.Panel
+	inner.RemoveAllViews
+	Dim w As Int = svLottery.Width
+	Dim padX As Int = 10dip
+	Dim cardW As Int = w - (padX * 2)
+	Dim colPrimary As Int = Colors.RGB(11, 52, 77)
+	Dim colGold As Int = Colors.RGB(248, 193, 86)
+	Dim curY As Int = 0
+	Dim q As String = Query.Trim
+
+	' Header
+	Dim pnlHdr As Panel
+	pnlHdr.Initialize("")
+	pnlHdr.Color = colPrimary
+	inner.AddView(pnlHdr, 0, 0, w, 74dip)
+	Dim lblH As Label : lblH.Initialize("") : lblH.Text = "THAI GOVERNMENT LOTTERY" : lblH.TextColor = colGold : lblH.TextSize = 11 : lblH.Typeface = Typeface.DEFAULT_BOLD : lblH.Gravity = Gravity.CENTER
+	pnlHdr.AddView(lblH, 8dip, 10dip, w - 16dip, 26dip)
+	Dim dDate As String = GetFirstAvailableVal(mThaiData, Array As String("draw_date", "updated_at"))
+	Dim lblD As Label : lblD.Initialize("") : lblD.Text = dDate : lblD.TextColor = Colors.White : lblD.TextSize = 8.5 : lblD.Gravity = Gravity.CENTER
+	pnlHdr.AddView(lblD, 8dip, 38dip, w - 16dip, 22dip)
+	curY = 82dip
+	
+	' Search Box
+	curY = AddLotterySearchBox(inner, padX, curY, cardW, q, "ထီဂဏန်း ၆ လုံး ရိုက်ထည့်၍ တိုက်စစ်ရန်...")
+	
+	Dim rMap As Map = mThaiData.Get("results")
+	If rMap.IsInitialized = False Then Return
+	
+	Dim hitCount As Int = 0
+	' Hero Card
+	Dim pnlHero As Panel : pnlHero.Initialize("") : pnlHero.Background = MakeCardDrawable(colPrimary, 16dip)
+	inner.AddView(pnlHero, padX, curY, cardW, 182dip)
+	
+	Dim n1 As String = GetFirstMapNumber(rMap, "first_prize", "------")
+	Dim p1 As String = GetFirstMapPrize(rMap, "first_prize", "6,000,000 baht")
+	Dim isHit1 As Boolean = (q.Length >= 2 And ((q.Length = 6 And n1 = q) Or (q.Length < 6 And n1.Contains(q))))
+	If isHit1 Then hitCount = hitCount + 1
+	
+	Dim p1Box As Panel : p1Box.Initialize("")
+	p1Box.Background = IIf(isHit1, MakeBorderDrawable(Colors.RGB(220, 252, 231), 12dip, 2dip, Colors.RGB(22, 163, 74)), MakeBorderDrawable(Colors.RGB(19, 74, 109), 12dip, 1dip, colGold))
+	pnlHero.AddView(p1Box, 10dip, 10dip, cardW - 20dip, 74dip)
+	Dim lblP1T As Label : lblP1T.Initialize("") : lblP1T.Text = "First Prize • " & p1 : lblP1T.TextColor = Colors.RGB(17, 24, 39) : lblP1T.TextSize = 8 : lblP1T.Typeface = Typeface.DEFAULT_BOLD : lblP1T.Gravity = Gravity.CENTER : lblP1T.Background = MakePillDrawable(colGold, 10dip)
+	p1Box.AddView(lblP1T, (cardW - 20dip - 160dip) / 2, 8dip, 160dip, 20dip)
+	Dim lblP1N As Label : lblP1N.Initialize("") : lblP1N.Text = n1 : lblP1N.TextColor = IIf(isHit1, Colors.RGB(21, 128, 61), Colors.White) : lblP1N.TextSize = 22 : lblP1N.Typeface = Typeface.DEFAULT_BOLD : lblP1N.Gravity = Gravity.CENTER
+	p1Box.AddView(lblP1N, 8dip, 30dip, cardW - 36dip, 38dip)
+	
+	' Front 3 / Back 3 / Back 2
+	Dim subW As Int = (cardW - 32dip) / 3
+	hitCount = hitCount + AddThaiSubBox(pnlHero, rMap, "front_3", "Front 3", q, 10dip, 92dip, subW, 78dip)
+	hitCount = hitCount + AddThaiSubBox(pnlHero, rMap, "back_3", "Back 3", q, 10dip + subW + 6dip, 92dip, subW, 78dip)
+	hitCount = hitCount + AddThaiSubBox(pnlHero, rMap, "back_2", "Back 2", q, 10dip + (subW + 6dip) * 2, 92dip, subW, 78dip)
+	curY = curY + 194dip
+	
+	' Collapsible Sections
+	Dim keys() As String = Array As String("adjacent_first", "second_prize", "third_prize", "fourth_prize", "fifth_prize")
+	For Each k As String In keys
+		If rMap.ContainsKey(k) And (rMap.Get(k) Is Map) Then
+			Dim grp As Map = rMap.Get(k)
+			Dim cols As Int = IIf(k = "adjacent_first", 2, 3)
+			Dim resArr() As Int = AddCollapsibleLotSection(inner, k, grp, q, padX, curY, cardW, cols, "thai")
+			curY = resArr(0)
+			hitCount = hitCount + resArr(1)
+		End If
+	Next
+	
+	UpdateLotterySearchStatus(q, hitCount, "ထီဂဏန်း ၆ လုံး (သို့) ၂ လုံး ရိုက်ထည့်ပါ")
+	svLottery.Panel.Height = Max(svLottery.Height, curY + 24dip)
+End Sub
+
+Sub AddThaiSubBox(Parent As Panel, RMap As Map, Key As String, LabelTxt As String, Q As String, LeftX As Int, TopY As Int, BoxW As Int, BoxH As Int) As Int
+	Dim hits As Int = 0
+	Dim p As Panel : p.Initialize("")
+	p.Background = MakeCardDrawable(Colors.ARGB(24, 255, 255, 255), 12dip)
+	Parent.AddView(p, LeftX, TopY, BoxW, BoxH)
+	
+	' ခေါင်းစဉ် (Front 3 / Back 3 / Back 2)
+	Dim l1 As Label : l1.Initialize("")
+	l1.Text = LabelTxt
+	l1.TextColor = Colors.RGB(248, 193, 86)
+	l1.TextSize = 8.5
+	l1.Typeface = Typeface.DEFAULT_BOLD
+	l1.Gravity = Gravity.CENTER
+	p.AddView(l1, 2dip, 6dip, BoxW - 4dip, 16dip)
+	
+	' ဆုကြေး Baht တန်ဖိုး (4,000 baht / 2,000 baht)
+	Dim defaultPrize As String = "4,000 baht"
+	If Key = "back_2" Then defaultPrize = "2,000 baht"
+	Dim pTxt As String = GetFirstMapPrize(RMap, Key, defaultPrize)
+	Dim lPrize As Label : lPrize.Initialize("")
+	lPrize.Text = pTxt
+	lPrize.TextColor = Colors.RGB(203, 213, 225)
+	lPrize.TextSize = 7.5
+	lPrize.Gravity = Gravity.CENTER
+	p.AddView(lPrize, 2dip, 22dip, BoxW - 4dip, 14dip)
+	
+	Dim maxItems As Int = 2
+	If Key = "back_2" Then maxItems = 1
+
+	Dim qClean As String = Q.Trim
+	Dim nums As List = GetMapNumbersList(RMap, Key)
+	If nums.Size > 0 Then
+		Dim limit As Int = Min(maxItems, nums.Size)
+		Dim sidePad As Int = 6dip
+		Dim pillGap As Int = 5dip
+		Dim pillH As Int = 28dip
+		Dim pillW As Int = (BoxW - (sidePad * 2) - ((limit - 1) * pillGap)) / limit
+		If limit = 1 Then pillW = Min(46dip, pillW)
+
+		Dim totalW As Int = (limit * pillW) + ((limit - 1) * pillGap)
+		Dim startX As Int = (BoxW - totalW) / 2
+		Dim pillTop As Int = 40dip
+
+		For i = 0 To limit - 1
+			Dim v As String = ("" & nums.Get(i)).Trim
+			Dim isHit As Boolean = False
+			If qClean.Length >= 2 Then
+				If Key = "front_3" Then
+					If (qClean.Length = 6 And qClean.StartsWith(v)) Or (qClean.Length = 3 And qClean = v) Then isHit = True
+				Else If Key = "back_3" Then
+					If (qClean.Length = 6 And qClean.EndsWith(v)) Or (qClean.Length = 3 And qClean = v) Then isHit = True
+				Else If Key = "back_2" Then
+					If qClean.Length >= 2 And qClean.EndsWith(v) Then isHit = True
+				End If
+			End If
+			If isHit Then hits = hits + 1
+
+			Dim lblNum As Label : lblNum.Initialize("")
+			lblNum.Text = v
+			lblNum.TextSize = 9.5
+			lblNum.Typeface = Typeface.DEFAULT_BOLD
+			lblNum.Gravity = Gravity.CENTER
+			
+			If isHit Then
+				lblNum.TextColor = Colors.RGB(21, 128, 61)
+				lblNum.Background = MakeBorderDrawable(Colors.RGB(220, 252, 231), 6dip, 1.5dip, Colors.RGB(22, 163, 74))
+			Else
+				lblNum.TextColor = Colors.White
+				lblNum.Background = MakeCardDrawable(Colors.ARGB(30, 255, 255, 255), 6dip)
+			End If
+
+			p.AddView(lblNum, startX + (i * (pillW + pillGap)), pillTop, pillW, pillH)
+		Next
+	Else
+		Dim lblEmpty As Label : lblEmpty.Initialize("")
+		lblEmpty.Text = "---"
+		lblEmpty.TextColor = Colors.White
+		lblEmpty.TextSize = 9.5
+		lblEmpty.Typeface = Typeface.DEFAULT_BOLD
+		lblEmpty.Gravity = Gravity.CENTER
+		p.AddView(lblEmpty, 2dip, 40dip, BoxW - 4dip, 28dip)
+	End If
+	
+	Return hits
+End Sub
+
+' ----- Singapore Sweep UI -----
+Sub RenderSingaporeLotteryUI(Query As String)
+	If mSingaporeData.IsInitialized = False Then Return
+	Dim inner As Panel = svLottery.Panel
+	inner.RemoveAllViews
+	Dim w As Int = svLottery.Width
+	Dim padX As Int = 10dip
+	Dim cardW As Int = w - (padX * 2)
+	Dim colPrimary As Int = Colors.RGB(11, 52, 77)
+	Dim colGold As Int = Colors.RGB(248, 193, 86)
+	Dim curY As Int = 0
+	Dim q As String = Query.Trim
+
+	Dim pnlHdr As Panel : pnlHdr.Initialize("") : pnlHdr.Color = colPrimary
+	inner.AddView(pnlHdr, 0, 0, w, 74dip)
+	Dim lblH As Label : lblH.Initialize("") : lblH.Text = "SINGAPORE SWEEP" : lblH.TextColor = colGold : lblH.TextSize = 11.5 : lblH.Typeface = Typeface.DEFAULT_BOLD : lblH.Gravity = Gravity.CENTER
+	pnlHdr.AddView(lblH, 8dip, 10dip, w - 16dip, 26dip)
+	Dim meta As String = GetFirstAvailableVal(mSingaporeData, Array As String("draw_date")) & "  •  " & GetFirstAvailableVal(mSingaporeData, Array As String("draw_no"))
+	Dim lblD As Label : lblD.Initialize("") : lblD.Text = meta : lblD.TextColor = Colors.White : lblD.TextSize = 8.5 : lblD.Gravity = Gravity.CENTER
+	pnlHdr.AddView(lblD, 8dip, 38dip, w - 16dip, 22dip)
+	curY = 82dip
+	
+	curY = AddLotterySearchBox(inner, padX, curY, cardW, q, "ဂဏန်း ၇ လုံး (သို့) ၂ လုံး ရှာရန်...")
+	
+	Dim rMap As Map = mSingaporeData.Get("results")
+	If rMap.IsInitialized = False Then Return
+	
+	Dim hitCount As Int = 0
+	Dim pnlHero As Panel : pnlHero.Initialize("") : pnlHero.Background = MakeCardDrawable(colPrimary, 16dip)
+	inner.AddView(pnlHero, padX, curY, cardW, 166dip)
+	
+	Dim n1 As String = GetFirstMapNumber(rMap, "first_prize", "-------")
+	Dim p1 As String = GetFirstMapPrize(rMap, "first_prize", "$2,300,000")
+	Dim hit1 As Boolean = IsSGMatch(n1, q)
+	If hit1 Then hitCount = hitCount + 1
+	
+	Dim p1Box As Panel : p1Box.Initialize("")
+	p1Box.Background = IIf(hit1, MakeBorderDrawable(Colors.RGB(220, 252, 231), 12dip, 2dip, Colors.RGB(22, 163, 74)), MakeBorderDrawable(Colors.RGB(19, 74, 109), 12dip, 1dip, colGold))
+	pnlHero.AddView(p1Box, 10dip, 10dip, cardW - 20dip, 72dip)
+	Dim lP1T As Label : lP1T.Initialize("") : lP1T.Text = "1st Prize • " & p1 : lP1T.TextColor = Colors.RGB(17, 24, 39) : lP1T.TextSize = 8 : lP1T.Typeface = Typeface.DEFAULT_BOLD : lP1T.Gravity = Gravity.CENTER : lP1T.Background = MakePillDrawable(colGold, 10dip)
+	p1Box.AddView(lP1T, (cardW - 20dip - 160dip) / 2, 8dip, 160dip, 20dip)
+	Dim lP1N As Label : lP1N.Initialize("") : lP1N.Text = n1 : lP1N.TextColor = IIf(hit1, Colors.RGB(21, 128, 61), Colors.White) : lP1N.TextSize = 22 : lP1N.Typeface = Typeface.DEFAULT_BOLD : lP1N.Gravity = Gravity.CENTER
+	p1Box.AddView(lP1N, 8dip, 30dip, cardW - 36dip, 36dip)
+	
+	Dim halfW As Int = (cardW - 28dip) / 2
+	Dim n2 As String = GetFirstMapNumber(rMap, "second_prize", "-------")
+	Dim n3 As String = GetFirstMapNumber(rMap, "third_prize", "-------")
+	hitCount = hitCount + AddSGSubBox(pnlHero, "2nd Prize • " & GetFirstMapPrize(rMap, "second_prize", "$500,000"), n2, q, 10dip, 90dip, halfW, 64dip)
+	hitCount = hitCount + AddSGSubBox(pnlHero, "3rd Prize • " & GetFirstMapPrize(rMap, "third_prize", "$250,000"), n3, q, 10dip + halfW + 8dip, 90dip, halfW, 64dip)
+	curY = curY + 178dip
+	
+	Dim sgKeys() As String = Array As String("jackpot", "lucky", "gift", "consolation", "participation", "2d_delight")
+	For Each k As String In sgKeys
+		If rMap.ContainsKey(k) And (rMap.Get(k) Is Map) Then
+			Dim grp As Map = rMap.Get(k)
+			Dim cols As Int = IIf(k = "2d_delight", 4, 3)
+			Dim resArr() As Int = AddCollapsibleLotSection(inner, k, grp, q, padX, curY, cardW, cols, "singapore")
+			curY = resArr(0)
+			hitCount = hitCount + resArr(1)
+		End If
+	Next
+	
+	UpdateLotterySearchStatus(q, hitCount, "အနည်းဆုံး ဂဏန်း ၂ လုံး ရိုက်ထည့်ပါ")
+	svLottery.Panel.Height = Max(svLottery.Height, curY + 24dip)
+End Sub
+
+Sub AddSGSubBox(Parent As Panel, LabelTxt As String, Num As String, Q As String, LeftX As Int, TopY As Int, BoxW As Int, BoxH As Int) As Int
+	Dim hit As Boolean = IsSGMatch(Num, Q)
+	Dim p As Panel : p.Initialize("")
+	p.Background = IIf(hit, MakeBorderDrawable(Colors.RGB(220, 252, 231), 10dip, 1.5dip, Colors.RGB(22, 163, 74)), MakeCardDrawable(Colors.ARGB(25, 255, 255, 255), 10dip))
+	Parent.AddView(p, LeftX, TopY, BoxW, BoxH)
+	Dim l1 As Label : l1.Initialize("") : l1.Text = LabelTxt : l1.TextColor = Colors.RGB(248, 193, 86) : l1.TextSize = 7.5 : l1.Typeface = Typeface.DEFAULT_BOLD : l1.Gravity = Gravity.CENTER
+	p.AddView(l1, 2dip, 8dip, BoxW - 4dip, 16dip)
+	Dim l2 As Label : l2.Initialize("") : l2.Text = Num : l2.TextColor = IIf(hit, Colors.RGB(21, 128, 61), Colors.White) : l2.TextSize = 13.5 : l2.Typeface = Typeface.DEFAULT_BOLD : l2.Gravity = Gravity.CENTER
+	p.AddView(l2, 2dip, 26dip, BoxW - 4dip, 30dip)
+	Return IIf(hit, 1, 0)
+End Sub
+
+Sub IsSGMatch(Val As String, Q As String) As Boolean
+	If Q.Length < 2 Then Return False
+	Return Val = Q Or (Q.Length = 2 And Val.EndsWith(Q)) Or (Q.Length >= 3 And Val.Contains(Q))
+End Sub
+
+Sub AddLotterySearchBox(Parent As Panel, LeftX As Int, StartY As Int, CardW As Int, Query As String, HintTxt As String) As Int
+	Dim btnClearW As Int = 56dip
+	Dim btnCheckW As Int = 62dip
+	Dim gap As Int = 6dip
+	Dim edtW As Int = CardW - btnCheckW - btnClearW - (gap * 2)
+
+	edtLotSearch.Initialize("edtLotSearch")
+	edtLotSearch.Text = Query
+	edtLotSearch.Hint = HintTxt
+	edtLotSearch.HintColor = Colors.RGB(148, 163, 184)
+	edtLotSearch.TextColor = Colors.RGB(15, 23, 42)
+	edtLotSearch.TextSize = 9.5
+	edtLotSearch.SingleLine = True
+	edtLotSearch.Background = MakeBorderDrawable(Colors.White, 10dip, 1dip, Colors.RGB(203, 213, 225))
+	Parent.AddView(edtLotSearch, LeftX, StartY, edtW, 38dip)
+
+	Dim btnChk As Button
+	btnChk.Initialize("btnLotCheck")
+	btnChk.Text = "Check"
+	btnChk.TextColor = Colors.White
+	btnChk.TextSize = 8.5
+	btnChk.Typeface = Typeface.DEFAULT_BOLD
+	btnChk.Background = MakeCardDrawable(Colors.RGB(22, 163, 74), 10dip)
+	Parent.AddView(btnChk, LeftX + edtW + gap, StartY, btnCheckW, 38dip)
+
+	Dim btnClr As Button
+	btnClr.Initialize("btnLotClear")
+	btnClr.Text = "Clear"
+	btnClr.TextColor = Colors.White
+	btnClr.TextSize = 8.5
+	btnClr.Typeface = Typeface.DEFAULT_BOLD
+	btnClr.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 10dip)
+	Parent.AddView(btnClr, LeftX + edtW + gap + btnCheckW + gap, StartY, btnClearW, 38dip)
+
+	lblLotStatus.Initialize("")
+	lblLotStatus.Text = ""
+	lblLotStatus.TextSize = 9
+	lblLotStatus.Typeface = Typeface.DEFAULT_BOLD
+	lblLotStatus.Gravity = Gravity.CENTER
+	Parent.AddView(lblLotStatus, LeftX, StartY + 42dip, CardW, 20dip)
+
+	Return StartY + 66dip
+End Sub
+
+Sub UpdateLotterySearchStatus(Q As String, Hits As Int, ShortMsg As String)
+	If lblLotStatus.IsInitialized = False Then Return
+	If Q.Length = 0 Then
+		lblLotStatus.Text = ""
+	Else If Q.Length < 2 Then
+		lblLotStatus.TextColor = Colors.RGB(100, 116, 139)
+		lblLotStatus.Text = ShortMsg
+	Else If Hits > 0 Then
+		lblLotStatus.TextColor = Colors.RGB(22, 163, 74)
+		lblLotStatus.Text = "🎉 ဂုဏ်ယူပါတယ်! ဆုမဲ (" & Hits & ") ခု တွေ့ရှိပါသည်"
+	Else
+		lblLotStatus.TextColor = Colors.RGB(220, 38, 38)
+		lblLotStatus.Text = "မပေါက်ပါ (တူညီသော ဆုမဲ မတွေ့ပါ)"
+	End If
+End Sub
+
+Sub AddCollapsibleLotSection(Parent As Panel, SecKey As String, Grp As Map, Q As String, LeftX As Int, StartY As Int, CardW As Int, Cols As Int, Mode As String) As Int()
+	Dim nums As List = ExtractNumbersList(Grp.Get("numbers"))
+	If nums.Size = 0 Then Return Array As Int(StartY, 0)
+
+	Dim hits As Int = 0
+	For i = 0 To nums.Size - 1
+		Dim v As String = ("" & nums.Get(i)).Trim
+		Dim isH As Boolean = False
+		If Mode = "thai" And Q.Length >= 2 Then
+			isH = (Q.Length = 6 And v = Q) Or (Q.Length < 6 And v.Contains(Q))
+		Else If Mode = "singapore" Then
+			isH = IsSGMatch(v, Q)
+		End If
+		If isH Then hits = hits + 1
+	Next
+
+	Dim isCollapsed As Boolean = False
+	If mLotCollapsed.ContainsKey(SecKey) Then isCollapsed = mLotCollapsed.Get(SecKey)
+	If hits > 0 Then isCollapsed = False
+
+	Dim hdrH As Int = 40dip
+	Dim pillH As Int = 32dip
+	Dim gap As Int = 6dip
+	Dim rows As Int = Ceil(nums.Size / Cols)
+	Dim bodyH As Int = IIf(isCollapsed, 0, (rows * pillH) + ((rows - 1) * gap) + 18dip)
+	Dim totalH As Int = hdrH + bodyH
+
+	Dim pCard As Panel : pCard.Initialize("") : pCard.Background = MakeBorderDrawable(Colors.White, 14dip, 1dip, Colors.RGB(226, 232, 240))
+	Parent.AddView(pCard, LeftX, StartY, CardW, totalH)
+	
+	Dim pHdr As Panel : pHdr.Initialize("pnlLotSecHdr") : pHdr.Tag = SecKey : pHdr.Color = Colors.RGB(11, 52, 77)
+	pCard.AddView(pHdr, 0, 0, CardW, hdrH)
+	
+	Dim arrow As String = IIf(isCollapsed, " ▸", " ▾")
+	Dim secTitle As String = GetFirstAvailableVal(Grp, Array As String("title"))
+	If secTitle = "--" Then secTitle = SecKey
+	Dim lT As Label : lT.Initialize("") : lT.Text = secTitle & arrow : lT.TextColor = Colors.White : lT.TextSize = 9.5 : lT.Typeface = Typeface.DEFAULT_BOLD : lT.Gravity = Gravity.CENTER_VERTICAL
+	pHdr.AddView(lT, 12dip, 0, CardW - 110dip, hdrH)
+	
+	Dim pTxt As String = GetFirstAvailableVal(Grp, Array As String("prize"))
+	If pTxt = "--" Then pTxt = ""
+	If pTxt <> "" Then
+		Dim lP As Label : lP.Initialize("") : lP.Text = pTxt : lP.TextColor = Colors.RGB(17, 24, 39) : lP.TextSize = 7.5 : lP.Typeface = Typeface.DEFAULT_BOLD : lP.Gravity = Gravity.CENTER : lP.Background = MakePillDrawable(Colors.RGB(248, 193, 86), 10dip)
+		pHdr.AddView(lP, CardW - 96dip, 10dip, 86dip, 20dip)
+	End If
+	
+	If isCollapsed = False Then
+		Dim availW As Int = CardW - 20dip
+		Dim pillW As Int = (availW - ((Cols - 1) * gap)) / Cols
+		For i = 0 To nums.Size - 1
+			Dim r As Int = Floor(i / Cols)
+			Dim c As Int = i Mod Cols
+			Dim nv As String = ("" & nums.Get(i)).Trim
+			Dim isMatch As Boolean = False
+			If Mode = "thai" And Q.Length >= 2 Then
+				isMatch = (Q.Length = 6 And nv = Q) Or (Q.Length < 6 And nv.Contains(Q))
+			Else If Mode = "singapore" Then
+				isMatch = IsSGMatch(nv, Q)
+			End If
+			
+			Dim lblN As Label : lblN.Initialize("") : lblN.Text = nv : lblN.TextSize = 9.5 : lblN.Typeface = Typeface.DEFAULT_BOLD : lblN.Gravity = Gravity.CENTER
+			If isMatch Then
+				lblN.TextColor = Colors.RGB(21, 128, 61)
+				lblN.Background = MakeBorderDrawable(Colors.RGB(220, 252, 231), 8dip, 1.5dip, Colors.RGB(22, 163, 74))
+			Else
+				lblN.TextColor = Colors.RGB(15, 23, 42)
+				lblN.Background = MakeBorderDrawable(Colors.RGB(248, 250, 252), 8dip, 1dip, Colors.RGB(226, 232, 240))
+			End If
+			pCard.AddView(lblN, 10dip + (c * (pillW + gap)), hdrH + 9dip + (r * (pillH + gap)), pillW, pillH)
+		Next
+	End If
+	
+	Return Array As Int(StartY + totalH + 10dip, hits)
+End Sub
+
+Sub pnlLotSecHdr_Click
+	Dim p As Panel = Sender
+	Dim k As String = "" & p.Tag
+	Dim cur As Boolean = False
+	If mLotCollapsed.ContainsKey(k) Then cur = mLotCollapsed.Get(k)
+	mLotCollapsed.Put(k, Not(cur))
+	Dim q As String = IIf(edtLotSearch.IsInitialized, edtLotSearch.Text, "")
+	If sCurrentLotKey = "thai" Then RenderThaiLotteryUI(q)
+	If sCurrentLotKey = "singapore" Then RenderSingaporeLotteryUI(q)
+End Sub
+
+Sub btnLotCheck_Click
+	If edtLotSearch.IsInitialized = False Then Return
+	Select sCurrentLotKey
+		Case "myanmar" : RenderMyanmarLotteryUI(edtLotSearch.Text)
+		Case "thai" : RenderThaiLotteryUI(edtLotSearch.Text)
+		Case "singapore" : RenderSingaporeLotteryUI(edtLotSearch.Text)
+	End Select
+End Sub
+
+Sub edtLotSearch_EnterPressed
+	btnLotCheck_Click
+End Sub
+
+Sub btnLotClear_Click
+	If edtLotSearch.IsInitialized Then edtLotSearch.Text = ""
+	Select sCurrentLotKey
+		Case "myanmar" : RenderMyanmarLotteryUI("")
+		Case "thai" : RenderThaiLotteryUI("")
+		Case "singapore" : RenderSingaporeLotteryUI("")
+	End Select
+End Sub
+
+Sub GetFirstMapNumber(RMap As Map, Key As String, DefaultVal As String) As String
+	Dim l As List = GetMapNumbersList(RMap, Key)
+	If l.Size > 0 Then Return ("" & l.Get(0)).Trim
+	Return DefaultVal
+End Sub
+
+Sub GetFirstMapPrize(RMap As Map, Key As String, DefaultVal As String) As String
+	If RMap.ContainsKey(Key) And (RMap.Get(Key) Is Map) Then
+		Dim m As Map = RMap.Get(Key)
+		Dim s As String = GetFirstAvailableVal(m, Array As String("prize"))
+		If s <> "--" Then Return s
+	End If
+	Return DefaultVal
+End Sub
+
+Sub GetMapNumbersList(RMap As Map, Key As String) As List
+	If RMap.ContainsKey(Key) And (RMap.Get(Key) Is Map) Then
+		Dim m As Map = RMap.Get(Key)
+		Return ExtractNumbersList(m.Get("numbers"))
+	End If
+	Dim empty As List : empty.Initialize : Return empty
+End Sub
+
+Sub ExtractNumbersList(Obj As Object) As List
+	Dim res As List
+	res.Initialize
+	If Obj = Null Then Return res
+	If Obj Is List Then
+		Dim l As List = Obj
+		For i = 0 To l.Size - 1
+			Dim it As Object = l.Get(i)
+			If it Is Map Then
+				Dim im As Map = it
+				Dim ticket As String = GetFirstAvailableVal(im, Array As String("number", "ticket", "code", "value", "no"))
+				If ticket <> "--" Then res.Add(ticket)
+			Else
+				Dim s As String = ("" & it).Trim
+				If s <> "" And s.ToLowerCase <> "null" Then res.Add(s)
+			End If
+		Next
+	Else
+		Dim sv As String = ("" & Obj).Trim
+		If sv <> "" And sv.ToLowerCase <> "null" Then res.Add(sv)
+	End If
+	Return res
+End Sub
+
+Sub NormalizeMyanmarTicket(S As String) As String
+	Dim out As String = ToMyanmarDigits(S.Trim)
+	out = Regex.Replace("\s+", out, " ")
+	Return out
+End Sub
+
+Sub FilterMyanmarNumbers(Src As List, QueryNorm As String) As List
+	If QueryNorm = "" Then Return Src
+	Dim out As List
+	out.Initialize
+	For i = 0 To Src.Size - 1
+		Dim orig As String = ("" & Src.Get(i)).Trim
+		Dim norm As String = NormalizeMyanmarTicket(orig)
+		If norm = QueryNorm Or norm.Contains(QueryNorm) Then
+			out.Add(orig)
+		End If
+	Next
+	Return out
+End Sub
+
+Sub ToMyanmarDigits(S As String) As String
+	Dim out As String = S
+	out = out.Replace("0", "၀").Replace("1", "၁").Replace("2", "၂").Replace("3", "၃").Replace("4", "၄")
+	out = out.Replace("5", "၅").Replace("6", "၆").Replace("7", "၇").Replace("8", "၈").Replace("9", "၉")
+	Return out
+End Sub
+
+Sub MakeBorderDrawable(BgColor As Int, RadiusDip As Int, BorderWidthDip As Float, BorderColor As Int) As ColorDrawable
+	Dim cd As ColorDrawable
+	cd.Initialize2(BgColor, RadiusDip, BorderWidthDip, BorderColor)
+	Return cd
+End Sub
+
+Sub BuildGiftPopup
+	pnlGiftPopupOverlay.Initialize("pnlGiftPopupOverlay")
+	pnlGiftPopupOverlay.Color = Colors.ARGB(155, 0, 0, 0)
+	pnlGiftPopupOverlay.Visible = False
+	Activity.AddView(pnlGiftPopupOverlay, 0, 0, 100%x, 100%y)
+
+	Dim boxW As Int = Min(400dip, 100%x - 24dip)
+	Dim boxH As Int = Min(620dip, 82%y)
+	Dim boxLeft As Int = (100%x - boxW) / 2
+	Dim boxTop As Int = (100%y - boxH) / 2
+	Dim hdrH As Int = 48dip
+
+	pnlGiftPopupBox.Initialize("pnlGiftPopupBox")
+	pnlGiftPopupBox.Background = MakeCardDrawable(Colors.White, 20dip)
+	pnlGiftPopupOverlay.AddView(pnlGiftPopupBox, boxLeft, boxTop, boxW, boxH)
+	SetCardShadow(pnlGiftPopupBox, 8dip)
+
+	pnlGiftPopupHeader.Initialize("")
+	pnlGiftPopupHeader.Color = Colors.RGB(11, 52, 77)
+	pnlGiftPopupBox.AddView(pnlGiftPopupHeader, 0, 0, boxW, hdrH)
+
+	lblGiftPopupTitle.Initialize("")
+	lblGiftPopupTitle.Text = "PrivacyPolicy"
+	lblGiftPopupTitle.TextColor = Colors.White
+	lblGiftPopupTitle.TextSize = 11
+	lblGiftPopupTitle.Typeface = Typeface.DEFAULT_BOLD
+	lblGiftPopupTitle.Gravity = Gravity.CENTER_VERTICAL
+	pnlGiftPopupHeader.AddView(lblGiftPopupTitle, 16dip, 0, boxW - 60dip, hdrH)
+
+	btnCloseGiftPopup.Initialize("btnCloseGiftPopup")
+	btnCloseGiftPopup.Text = "×"
+	btnCloseGiftPopup.TextColor = Colors.White
+	btnCloseGiftPopup.TextSize = 14
+	btnCloseGiftPopup.Typeface = Typeface.DEFAULT_BOLD
+	btnCloseGiftPopup.Color = Colors.Transparent
+	pnlGiftPopupHeader.AddView(btnCloseGiftPopup, boxW - 46dip, 0, 44dip, hdrH)
+
+	wvGiftContent.Initialize("wvGiftContent")
+	ConfigureGiftWebView(wvGiftContent)
+	pnlGiftPopupBox.AddView(wvGiftContent, 0, hdrH, boxW, boxH - hdrH)
+End Sub
+
+Sub BuildGiftAppOverlay
+	pnlGiftAppOverlay.Initialize("pnlGiftAppOverlay")
+	pnlGiftAppOverlay.Color = Colors.White
+	pnlGiftAppOverlay.Visible = False
+	Activity.AddView(pnlGiftAppOverlay, 0, 0, 100%x, 100%y)
+
+	Dim barH As Int = iTopBarHeight
+	pnlGiftAppTop.Initialize("")
+	pnlGiftAppTop.Color = Colors.RGB(11, 52, 77)
+	pnlGiftAppOverlay.AddView(pnlGiftAppTop, 0, 0, 100%x, barH)
+	SetCardShadow(pnlGiftAppTop, 4dip)
+
+	btnGiftAppBack.Initialize("btnGiftAppBack")
+	btnGiftAppBack.Text = "‹"
+	btnGiftAppBack.TextColor = Colors.White
+	btnGiftAppBack.TextSize = 24
+	btnGiftAppBack.Color = Colors.Transparent
+	pnlGiftAppTop.AddView(btnGiftAppBack, 0, 0, 48dip, barH)
+
+	lblGiftAppTitle.Initialize("")
+	lblGiftAppTitle.Text = "Gift Box"
+	lblGiftAppTitle.TextColor = Colors.White
+	lblGiftAppTitle.TextSize = 13
+	lblGiftAppTitle.Typeface = Typeface.DEFAULT_BOLD
+	lblGiftAppTitle.Gravity = Gravity.CENTER_VERTICAL
+	pnlGiftAppTop.AddView(lblGiftAppTitle, 48dip, 0, 100%x - 96dip, barH)
+
+	btnGiftAppRefresh.Initialize("btnGiftAppRefresh")
+	btnGiftAppRefresh.Text = "↻"
+	btnGiftAppRefresh.TextColor = Colors.White
+	btnGiftAppRefresh.TextSize = 18
+	btnGiftAppRefresh.Color = Colors.Transparent
+	pnlGiftAppTop.AddView(btnGiftAppRefresh, 100%x - 48dip, 0, 48dip, barH)
+
+	pbGiftAppLoad.Initialize("")
+	pbGiftAppLoad.Indeterminate = True
+	pbGiftAppLoad.Visible = False
+	pnlGiftAppOverlay.AddView(pbGiftAppLoad, 0, barH, 100%x, 4dip)
+
+	wvGiftApp.Initialize("wvGiftApp")
+	ConfigureGiftWebView(wvGiftApp)
+	pnlGiftAppOverlay.AddView(wvGiftApp, 0, barH, 100%x, 100%y - barH)
+End Sub
+
+Sub HideGiftApp
+	If wvGiftApp.IsInitialized Then wvGiftApp.StopLoading
+	pbGiftAppLoad.Visible = False
+	pnlGiftAppOverlay.Visible = False
+End Sub
+
+Sub GoBackOrCloseGiftApp
+	Try
+		Dim jo As JavaObject = wvGiftApp
+		Dim canBack As Boolean = jo.RunMethod("canGoBack", Null)
+		If canBack Then
+			jo.RunMethod("goBack", Null)
+		Else
+			HideGiftApp
+		End If
+	Catch
+		HideGiftApp
+	End Try
+End Sub
+
+Sub wvGiftApp_PageFinished (Url As String)
+	pbGiftAppLoad.Visible = False
+	If wvGiftApp.IsInitialized = False Then Return
+	Try
+		Dim jo As JavaObject = wvGiftApp
+		Dim js As String = "(function() { " & _
+			"var m = document.querySelector('meta[name=""viewport""]'); " & _
+			"if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); } " & _
+			"m.content = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no'; " & _
+			"})();"
+		jo.RunMethod("evaluateJavascript", Array As Object(js, Null))
+	Catch
+		Log("wvGiftApp_PageFinished: " & LastException.Message)
+	End Try
+End Sub
+
+Sub wvGiftApp_OverrideUrl (Url As String) As Boolean
+	pbGiftAppLoad.Visible = True
+	Return False
+End Sub
+
+Sub btnGiftAppBack_Click
+	GoBackOrCloseGiftApp
+End Sub
+
+Sub btnGiftAppRefresh_Click
+	If wvGiftApp.IsInitialized And wvGiftApp.Url <> "" Then
+		pbGiftAppLoad.Visible = True
+		wvGiftApp.LoadUrl(wvGiftApp.Url)
+	End If
+End Sub
+
+Sub pnlGiftAppOverlay_Click
+End Sub
+
+Sub ConfigureGiftWebView(Wv As WebView)
+	Try
+		If Wv.IsInitialized = False Then Return
+		Dim jo As JavaObject = Wv
+		jo.RunMethod("setInitialScale", Array As Object(100))
+
+		Dim settings As JavaObject = jo.RunMethod("getSettings", Null)
+		If settings.IsInitialized Then
+			settings.RunMethod("setJavaScriptEnabled", Array As Object(True))
+			settings.RunMethod("setDomStorageEnabled", Array As Object(True))
+			settings.RunMethod("setLoadWithOverviewMode", Array As Object(True))
+			settings.RunMethod("setUseWideViewPort", Array As Object(True))
+			settings.RunMethod("setTextZoom", Array As Object(100))
+			settings.RunMethod("setSupportZoom", Array As Object(False))
+			settings.RunMethod("setBuiltInZoomControls", Array As Object(False))
+			settings.RunMethod("setDisplayZoomControls", Array As Object(False))
+			settings.RunMethod("setAllowFileAccess", Array As Object(False))
+			settings.RunMethod("setAllowContentAccess", Array As Object(False))
+			settings.RunMethod("setMixedContentMode", Array As Object(2))
+		End If
+	Catch
+		Log("ConfigureGiftWebView: " & LastException.Message)
+	End Try
+End Sub
+
+Sub wvGiftContent_PageFinished (Url As String)
+	If wvGiftContent.IsInitialized = False Then Return
+	Try
+		Dim jo As JavaObject = wvGiftContent
+		Dim js As String = "(function() { " & _
+			"var m = document.querySelector('meta[name=""viewport""]'); " & _
+			"if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); } " & _
+			"m.content = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no'; " & _
+			"if (document.documentElement) { document.documentElement.style.touchAction = 'pan-y'; } " & _
+			"if (document.body) { " & _
+			"  document.body.style.margin = '0 auto'; " & _
+			"  document.body.style.maxWidth = '100%'; " & _
+			"  document.body.style.zoom = '1.0'; " & _
+			"  document.body.style.touchAction = 'pan-y'; " & _
+			"} " & _
+			"})();"
+		jo.RunMethod("evaluateJavascript", Array As Object(js, Null))
+	Catch
+		Log("wvGiftContent_PageFinished: " & LastException.Message)
+	End Try
+End Sub
+
+Sub ShowGiftPopup
+	If URL_RAM.Trim = "" Then
+		If bApiConfigLoaded = False Then FetchApiConfig
+		ToastMessageShow("Gift link မရရှိသေးပါ။", False)
+		Return
+	End If
+	OpenWebUrlInPopup("Gift Box", URL_RAM & "?t=" & DateTime.Now)
+End Sub
+
+Sub HideGiftPopup
+	If wvGiftContent.IsInitialized Then wvGiftContent.StopLoading
+	pnlGiftPopupOverlay.Visible = False
+End Sub
+
+Sub Build2DHistoryPopup
+	pnl2DPopupOverlay.Initialize("pnl2DPopupOverlay")
+	pnl2DPopupOverlay.Color = Colors.ARGB(155, 0, 0, 0)
+	pnl2DPopupOverlay.Visible = False
+	Activity.AddView(pnl2DPopupOverlay, 0, 0, 100%x, 100%y)
+
+	Dim boxW As Int = Min(400dip, 100%x - 24dip)
+	Dim boxH As Int = Min(620dip, 82%y)
+	Dim boxLeft As Int = (100%x - boxW) / 2
+	Dim boxTop As Int = (100%y - boxH) / 2
+	Dim hdrH As Int = 48dip
+	Dim searchBarH As Int = 50dip
+
+	pnl2DPopupBox.Initialize("pnl2DPopupBox")
+	pnl2DPopupBox.Background = MakeCardDrawable(Colors.White, 20dip)
+	pnl2DPopupOverlay.AddView(pnl2DPopupBox, boxLeft, boxTop, boxW, boxH)
+	SetCardShadow(pnl2DPopupBox, 8dip)
+
+	pnl2DPopupHeader.Initialize("")
+	pnl2DPopupHeader.Color = Colors.RGB(11, 52, 77)
+	pnl2DPopupBox.AddView(pnl2DPopupHeader, 0, 0, boxW, hdrH)
+
+	lbl2DPopupTitle.Initialize("")
+	lbl2DPopupTitle.Text = "2D History"
+	lbl2DPopupTitle.TextColor = Colors.White
+	lbl2DPopupTitle.TextSize = 11
+	lbl2DPopupTitle.Typeface = Typeface.DEFAULT_BOLD
+	lbl2DPopupTitle.Gravity = Gravity.CENTER_VERTICAL
+	pnl2DPopupHeader.AddView(lbl2DPopupTitle, 16dip, 0, boxW - 60dip, hdrH)
+
+	btnClose2DPopup.Initialize("btnClose2DPopup")
+	btnClose2DPopup.Text = "×"
+	btnClose2DPopup.TextColor = Colors.White
+	btnClose2DPopup.TextSize = 14
+	btnClose2DPopup.Typeface = Typeface.DEFAULT_BOLD
+	btnClose2DPopup.Color = Colors.Transparent
+	pnl2DPopupHeader.AddView(btnClose2DPopup, boxW - 46dip, 0, 44dip, hdrH)
+
+	Dim pnlSearchWrap As Panel
+	pnlSearchWrap.Initialize("")
+	pnlSearchWrap.Color = Colors.RGB(241, 245, 249)
+	pnl2DPopupBox.AddView(pnlSearchWrap, 0, hdrH, boxW, searchBarH)
+
+	edt2DSearch.Initialize("edt2DSearch")
+	edt2DSearch.Hint = "Date ဖြင့် ရှာရန် (ဥပမာ 2026-12-05)..."
+	edt2DSearch.HintColor = Colors.RGB(100, 116, 139)
+	edt2DSearch.TextColor = Colors.RGB(17, 24, 39)
+	edt2DSearch.TextSize = 9.5
+	edt2DSearch.SingleLine = True
+	edt2DSearch.InputType = edt2DSearch.INPUT_TYPE_TEXT
+	Dim cdSearch As ColorDrawable
+	cdSearch.Initialize2(Colors.White, 12dip, 1dip, Colors.RGB(203, 213, 225))
+	edt2DSearch.Background = cdSearch
+	pnlSearchWrap.AddView(edt2DSearch, 10dip, 7dip, boxW - 20dip, searchBarH - 14dip)
+
+	Dim listTop As Int = hdrH + searchBarH
+	sv2DHistory.Initialize(boxH - listTop)
+	sv2DHistory.Color = Colors.White
+	pnl2DPopupBox.AddView(sv2DHistory, 0, listTop, boxW, boxH - listTop)
+End Sub
+
+Sub Show2DHistoryPopup
+	pnl2DPopupOverlay.BringToFront
+	pnl2DPopupOverlay.Visible = True
+
+	lst2DHistory.Initialize
+
+	If edt2DSearch.IsInitialized And edt2DSearch.Text <> "" Then
+		edt2DSearch.Text = ""
+	End If
+
+	Render2DHistoryPopupList
+	Fetch2DHistory
+End Sub
+
+Sub Hide2DHistoryPopup
+	pnl2DPopupOverlay.Visible = False
+	lst2DHistory.Initialize
+
+	If sv2DHistory.IsInitialized Then
+		sv2DHistory.Panel.RemoveAllViews
+		sv2DHistory.ScrollPosition = 0
+	End If
+End Sub
+
+Sub edt2DSearch_TextChanged (Old As String, New As String)
+	If pnl2DPopupOverlay.IsInitialized And pnl2DPopupOverlay.Visible Then
+		Render2DHistoryPopupList
+	End If
+End Sub
+
+Sub Render2DHistoryPopupList
+	Dim inner As Panel = sv2DHistory.Panel
+	inner.RemoveAllViews
+
+	Dim w As Int = sv2DHistory.Width
+	Dim padX As Int = 12dip
+	Dim cardW As Int = w - (padX * 2)
+	Dim curY As Int = 10dip
+
+	Dim query As String = ""
+	If edt2DSearch.IsInitialized Then query = edt2DSearch.Text.Trim.ToLowerCase
+
+	Dim maxDisplayDays As Int = 20
+	Dim shownCount As Int = 0
+
+	If lst2DHistory.IsInitialized And lst2DHistory.Size > 0 Then
+		For i = 0 To lst2DHistory.Size - 1
+			Dim obj As Object = lst2DHistory.Get(i)
+			If obj Is Map Then
+				Dim m As Map = obj
+				Dim dStr As String = GetFirstAvailableVal(m, Array As String("Date", "date", "Day", "day"))
+				If query = "" Then
+					If shownCount >= maxDisplayDays Then Exit
+					curY = Add2DDayGroupView(inner, m, padX, curY, cardW)
+					shownCount = shownCount + 1
+				Else
+					If dStr.ToLowerCase.Contains(query) Then
+						curY = Add2DDayGroupView(inner, m, padX, curY, cardW)
+						shownCount = shownCount + 1
+					End If
+				End If
+			End If
+		Next
+	End If
+
+	If curY <= 10dip Then
+		Dim lblEmpty As Label
+		lblEmpty.Initialize("")
+		If query <> "" Then
+			lblEmpty.Text = """" & edt2DSearch.Text.Trim & """ အတွက် 2D မှတ်တမ်း မတွေ့ပါ"
+		Else
+			lblEmpty.Text = "Wait Loading"
+		End If
+		lblEmpty.TextColor = Colors.RGB(75, 85, 99)
+		lblEmpty.TextSize = 10
+		lblEmpty.Gravity = Gravity.CENTER
+		inner.AddView(lblEmpty, 12dip, 20dip, w - 24dip, 60dip)
+		sv2DHistory.Panel.Height = Max(sv2DHistory.Height, 100dip)
+	Else
+		sv2DHistory.Panel.Height = Max(sv2DHistory.Height, curY + 14dip)
+	End If
+	sv2DHistory.ScrollPosition = 0
+End Sub
+
+Sub Add2DDayGroupView(ParentPnl As Panel, Item As Map, LeftX As Int, StartY As Int, TotalW As Int) As Int
+	Dim dateLabel As String = GetFirstAvailableVal(Item, Array As String("Date", "date", "Day", "day"))
+	Dim r12 As String = GetFirstAvailableVal(Item, Array As String("R1200", "12:01 PM", "12:00 PM", "TW1201"))
+	Dim s12 As String = GetFirstAvailableVal(Item, Array As String("S1200", "set1200", "SET1200"))
+	Dim v12 As String = GetFirstAvailableVal(Item, Array As String("V1200", "val1200", "VALUE1200"))
+
+	Dim r4 As String = GetFirstAvailableVal(Item, Array As String("R430", "04:30 PM", "4:30 PM", "TW0430"))
+	Dim s4 As String = GetFirstAvailableVal(Item, Array As String("S430", "set430", "SET430"))
+	Dim v4 As String = GetFirstAvailableVal(Item, Array As String("V430", "val430", "VALUE430"))
+
+	Dim m930 As String = GetFirstAvailableVal(Item, Array As String("M930", "m930", "modern930"))
+	Dim i930 As String = GetFirstAvailableVal(Item, Array As String("I930", "i930", "internet930"))
+	Dim m200 As String = GetFirstAvailableVal(Item, Array As String("M200", "m200", "modern200"))
+	Dim i200 As String = GetFirstAvailableVal(Item, Array As String("I200", "i200", "internet200"))
+
+	Dim tw1 As String = GetFirstAvailableVal(Item, Array As String("R1206", "R1203", "tw1203", "TW1203"))
+
+	Dim y As Int = StartY
+
+	Dim lblDay As Label
+	lblDay.Initialize("")
+	lblDay.Text = dateLabel
+	lblDay.TextColor = Colors.RGB(11, 52, 77)
+	lblDay.TextSize = 11.5
+	lblDay.Typeface = Typeface.DEFAULT_BOLD
+	lblDay.Gravity = Gravity.CENTER
+	ParentPnl.AddView(lblDay, LeftX, y, TotalW, 30dip)
+	y = y + 32dip
+
+	Dim gapX As Int = 8dip
+	Dim halfW As Int = (TotalW - gapX) / 2
+	Dim sessH As Int = 136dip
+	Dim svColW As Int = (halfW - 8dip) / 2
+
+	Dim p12 As Panel
+	p12.Initialize("")
+	p12.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 16dip)
+	ParentPnl.AddView(p12, LeftX, y, halfW, sessH)
+	SetCardShadow(p12, 4dip)
+
+	Dim b12 As Label
+	b12.Initialize("")
+	b12.Text = "12:01 PM"
+	b12.TextColor = Colors.RGB(17, 24, 39)
+	b12.TextSize = 7.5
+	b12.Typeface = Typeface.DEFAULT_BOLD
+	b12.Gravity = Gravity.CENTER
+	b12.Background = MakePillDrawable(Colors.RGB(248, 193, 86), 10dip)
+	p12.AddView(b12, 0, 0, 74dip, 22dip)
+
+	Dim n12 As Label
+	n12.Initialize("")
+	n12.Text = r12
+	n12.TextColor = Colors.White
+	n12.TextSize = 30
+	n12.Typeface = Typeface.DEFAULT_BOLD
+	n12.Gravity = Gravity.CENTER
+	p12.AddView(n12, 2dip, 23dip, halfW - 4dip, 54dip)
+
+	Dim sTitle12 As Label : sTitle12.Initialize("") : sTitle12.Text = "SET" : sTitle12.TextColor = Colors.RGB(203, 213, 225) : sTitle12.TextSize = 7.5 : sTitle12.Gravity = Gravity.CENTER
+	Dim sVal12 As Label : sVal12.Initialize("") : sVal12.Text = s12 : sVal12.TextColor = Colors.White : sVal12.TextSize = 9.5 : sVal12.Typeface = Typeface.DEFAULT_BOLD : sVal12.Gravity = Gravity.CENTER
+	p12.AddView(sTitle12, 3dip, 80dip, svColW, 16dip)
+	p12.AddView(sVal12, 3dip, 96dip, svColW, 24dip)
+	
+	Dim vTitle12 As Label : vTitle12.Initialize("") : vTitle12.Text = "VALUE" : vTitle12.TextColor = Colors.RGB(203, 213, 225) : vTitle12.TextSize = 7.5 : vTitle12.Gravity = Gravity.CENTER
+	Dim vVal12 As Label : vVal12.Initialize("") : vVal12.Text = v12 : vVal12.TextColor = Colors.White : vVal12.TextSize = 9.5 : vVal12.Typeface = Typeface.DEFAULT_BOLD : vVal12.Gravity = Gravity.CENTER
+	p12.AddView(vTitle12, 5dip + svColW, 80dip, svColW, 16dip)
+	p12.AddView(vVal12, 5dip + svColW, 96dip, svColW, 24dip)
+	
+	Dim p4 As Panel
+	p4.Initialize("")
+	p4.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 16dip)
+	ParentPnl.AddView(p4, LeftX + halfW + gapX, y, halfW, sessH)
+	SetCardShadow(p4, 4dip)
+	
+	Dim b4 As Label
+	b4.Initialize("")
+	b4.Text = "04:30 PM"
+	b4.TextColor = Colors.RGB(17, 24, 39)
+	b4.TextSize = 7.5
+	b4.Typeface = Typeface.DEFAULT_BOLD
+	b4.Gravity = Gravity.CENTER
+	b4.Background = MakePillDrawable(Colors.RGB(248, 193, 86), 10dip)
+	p4.AddView(b4, halfW - 74dip, 0, 74dip, 22dip)
+	
+	Dim n4 As Label
+	n4.Initialize("")
+	n4.Text = r4
+	n4.TextColor = Colors.White
+	n4.TextSize = 30
+	n4.Typeface = Typeface.DEFAULT_BOLD
+	n4.Gravity = Gravity.CENTER
+	p4.AddView(n4, 2dip, 23dip, halfW - 4dip, 54dip)
+	
+	Dim sTitle4 As Label : sTitle4.Initialize("") : sTitle4.Text = "SET" : sTitle4.TextColor = Colors.RGB(203, 213, 225) : sTitle4.TextSize = 7.5 : sTitle4.Gravity = Gravity.CENTER
+	Dim sVal4 As Label : sVal4.Initialize("") : sVal4.Text = s4 : sVal4.TextColor = Colors.White : sVal4.TextSize = 9.5 : sVal4.Typeface = Typeface.DEFAULT_BOLD : sVal4.Gravity = Gravity.CENTER
+	p4.AddView(sTitle4, 3dip, 80dip, svColW, 16dip)
+	p4.AddView(sVal4, 3dip, 96dip, svColW, 24dip)
+	
+	Dim vTitle4 As Label : vTitle4.Initialize("") : vTitle4.Text = "VALUE" : vTitle4.TextColor = Colors.RGB(203, 213, 225) : vTitle4.TextSize = 7.5 : vTitle4.Gravity = Gravity.CENTER
+	Dim vVal4 As Label : vVal4.Initialize("") : vVal4.Text = v4 : vVal4.TextColor = Colors.White : vVal4.TextSize = 9.5 : vVal4.Typeface = Typeface.DEFAULT_BOLD : vVal4.Gravity = Gravity.CENTER
+	p4.AddView(vTitle4, 5dip + svColW, 80dip, svColW, 16dip)
+	p4.AddView(vVal4, 5dip + svColW, 96dip, svColW, 24dip)
+	
+	y = y + sessH + 8dip
+	
+	Dim midH As Int = 122dip
+	Dim miW As Int = Round(TotalW * 0.64)
+	Dim twW As Int = TotalW - miW - gapX
+	
+	Dim pMI As Panel
+	pMI.Initialize("")
+	pMI.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 16dip)
+	ParentPnl.AddView(pMI, LeftX, y, miW, midH)
+	SetCardShadow(pMI, 4dip)
+	
+	Dim colW As Int = (miW - 76dip) / 2
+	Dim hMod As Label : hMod.Initialize("") : hMod.Text = "Modern" : hMod.TextColor = Colors.RGB(226, 232, 240) : hMod.TextSize = 8.5 : hMod.Typeface = Typeface.DEFAULT_BOLD : hMod.Gravity = Gravity.CENTER
+	Dim hInt As Label : hInt.Initialize("") : hInt.Text = "Internet" : hInt.TextColor = Colors.RGB(226, 232, 240) : hInt.TextSize = 8.5 : hInt.Typeface = Typeface.DEFAULT_BOLD : hInt.Gravity = Gravity.CENTER
+	pMI.AddView(hMod, 72dip, 4dip, colW, 22dip)
+	pMI.AddView(hInt, 72dip + colW, 4dip, colW, 22dip)
+	
+	Dim bg9 As Label : bg9.Initialize("") : bg9.Text = "9:30 AM" : bg9.TextColor = Colors.RGB(17, 24, 39) : bg9.TextSize = 7 : bg9.Typeface = Typeface.DEFAULT_BOLD : bg9.Gravity = Gravity.CENTER : bg9.Background = MakePillDrawable(Colors.RGB(248, 193, 86), 10dip)
+	Dim vM9 As Label : vM9.Initialize("") : vM9.Text = m930 : vM9.TextColor = Colors.White : vM9.TextSize = 16 : vM9.Typeface = Typeface.DEFAULT_BOLD : vM9.Gravity = Gravity.CENTER
+	Dim vI9 As Label : vI9.Initialize("") : vI9.Text = i930 : vI9.TextColor = Colors.White : vI9.TextSize = 16 : vI9.Typeface = Typeface.DEFAULT_BOLD : vI9.Gravity = Gravity.CENTER
+	pMI.AddView(bg9, 6dip, 32dip, 62dip, 25dip)
+	pMI.AddView(vM9, 72dip, 28dip, colW, 36dip)
+	pMI.AddView(vI9, 72dip + colW, 28dip, colW, 36dip)
+	
+	Dim bg2 As Label : bg2.Initialize("") : bg2.Text = "2:00 PM" : bg2.TextColor = Colors.RGB(17, 24, 39) : bg2.TextSize = 7 : bg2.Typeface = Typeface.DEFAULT_BOLD : bg2.Gravity = Gravity.CENTER : bg2.Background = MakePillDrawable(Colors.RGB(248, 193, 86), 10dip)
+	Dim vM2 As Label : vM2.Initialize("") : vM2.Text = m200 : vM2.TextColor = Colors.White : vM2.TextSize = 16 : vM2.Typeface = Typeface.DEFAULT_BOLD : vM2.Gravity = Gravity.CENTER
+	Dim vI2 As Label : vI2.Initialize("") : vI2.Text = i200 : vI2.TextColor = Colors.White : vI2.TextSize = 16 : vI2.Typeface = Typeface.DEFAULT_BOLD : vI2.Gravity = Gravity.CENTER
+	pMI.AddView(bg2, 6dip, 74dip, 62dip, 25dip)
+	pMI.AddView(vM2, 72dip, 70dip, colW, 36dip)
+	pMI.AddView(vI2, 72dip + colW, 70dip, colW, 36dip)
+	
+	Dim pTW As Panel
+	pTW.Initialize("")
+	pTW.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 16dip)
+	ParentPnl.AddView(pTW, LeftX + miW + gapX, y, twW, midH)
+	SetCardShadow(pTW, 4dip)
+	
+	Dim hTW As Label : hTW.Initialize("") : hTW.Text = "TW" : hTW.TextColor = Colors.White : hTW.TextSize = 8.5 : hTW.Typeface = Typeface.DEFAULT_BOLD : hTW.Gravity = Gravity.CENTER
+	pTW.AddView(hTW, 4dip, 4dip, twW - 8dip, 22dip)
+	
+	Dim vTW1 As Label : vTW1.Initialize("") : vTW1.Text = tw1 : vTW1.TextColor = Colors.White : vTW1.TextSize = 30 : vTW1.Typeface = Typeface.DEFAULT_BOLD : vTW1.Gravity = Gravity.CENTER
+	pTW.AddView(vTW1, 4dip, 28dip, twW - 8dip, 62dip)
+	
+	Dim tTW1 As Label : tTW1.Initialize("") : tTW1.Text = "12:03" : tTW1.TextColor = Colors.RGB(203, 213, 225) : tTW1.TextSize = 8.5 : tTW1.Typeface = Typeface.DEFAULT_BOLD : tTW1.Gravity = Gravity.CENTER
+	pTW.AddView(tTW1, 4dip, 92dip, twW - 8dip, 22dip)
+	
+	y = y + midH + 10dip
+	
+	Dim divPnl As Panel
+	divPnl.Initialize("")
+	divPnl.Color = Colors.RGB(209, 213, 219)
+	ParentPnl.AddView(divPnl, LeftX + 8dip, y, TotalW - 16dip, 1dip)
+	
+	Return y + 8dip
+End Sub
+
+Sub Build3DCalendarPopup
+	pnl3DCalPopupOverlay.Initialize("pnl3DCalPopupOverlay")
+	pnl3DCalPopupOverlay.Color = Colors.ARGB(155, 0, 0, 0)
+	pnl3DCalPopupOverlay.Visible = False
+	Activity.AddView(pnl3DCalPopupOverlay, 0, 0, 100%x, 100%y)
+
+	Dim boxW As Int = Min(400dip, 100%x - 24dip)
+	Dim boxH As Int = Min(620dip, 82%y)
+	Dim boxLeft As Int = (100%x - boxW) / 2
+	Dim boxTop As Int = (100%y - boxH) / 2
+	Dim hdrH As Int = 48dip
+	Dim tabBarH As Int = 52dip
+
+	pnl3DCalPopupBox.Initialize("pnl3DCalPopupBox")
+	pnl3DCalPopupBox.Background = MakeCardDrawable(Colors.White, 20dip)
+	pnl3DCalPopupOverlay.AddView(pnl3DCalPopupBox, boxLeft, boxTop, boxW, boxH)
+	SetCardShadow(pnl3DCalPopupBox, 8dip)
+
+	pnl3DCalPopupHeader.Initialize("")
+	pnl3DCalPopupHeader.Color = Colors.RGB(11, 52, 77)
+	pnl3DCalPopupBox.AddView(pnl3DCalPopupHeader, 0, 0, boxW, hdrH)
+
+	lbl3DCalPopupTitle.Initialize("")
+	If sSelected3DYear <> "" Then
+		lbl3DCalPopupTitle.Text = "3D Calendar (" & sSelected3DYear & ")"
+	Else
+		lbl3DCalPopupTitle.Text = "3D Calendar"
+	End If
+	lbl3DCalPopupTitle.TextColor = Colors.White
+	lbl3DCalPopupTitle.TextSize = 11
+	lbl3DCalPopupTitle.Typeface = Typeface.DEFAULT_BOLD
+	lbl3DCalPopupTitle.Gravity = Gravity.CENTER_VERTICAL
+	pnl3DCalPopupHeader.AddView(lbl3DCalPopupTitle, 16dip, 0, boxW - 60dip, hdrH)
+
+	btnClose3DCalPopup.Initialize("btnClose3DCalPopup")
+	btnClose3DCalPopup.Text = "×"
+	btnClose3DCalPopup.TextColor = Colors.White
+	btnClose3DCalPopup.TextSize = 14
+	btnClose3DCalPopup.Typeface = Typeface.DEFAULT_BOLD
+	btnClose3DCalPopup.Color = Colors.Transparent
+	pnl3DCalPopupHeader.AddView(btnClose3DCalPopup, boxW - 46dip, 0, 44dip, hdrH)
+
+	hsv3DYears.Initialize(boxW, tabBarH)
+	hsv3DYears.Color = Colors.White
+	pnl3DCalPopupBox.AddView(hsv3DYears, 0, hdrH, boxW, tabBarH)
+
+	Build3DYearButtons(boxW, tabBarH)
+
+	Dim listTop As Int = hdrH + tabBarH
+	sv3DCalendar.Initialize(boxH - listTop)
+	sv3DCalendar.Color = Colors.White
+	pnl3DCalPopupBox.AddView(sv3DCalendar, 0, listTop, boxW, boxH - listTop)
+
+	Update3DYearTabStyles
+End Sub
+
+Sub Build3DYearButtons(BarW As Int, BarH As Int)
+	Dim hPanel As Panel = hsv3DYears.Panel
+	hPanel.RemoveAllViews
+	lst3DYearBtns.Initialize
+
+	If lst3DYears.IsInitialized = False Or lst3DYears.Size = 0 Then
+		hPanel.Width = BarW
+		hPanel.Height = BarH
+		Return
+	End If
+
+	Dim padX As Int = 12dip
+	Dim gapX As Int = 8dip
+	Dim tabH As Int = 34dip
+	Dim tabTop As Int = (BarH - tabH) / 2
+	Dim visibleTabs As Int = 3
+	Dim tabW As Int = Max(84dip, (BarW - (padX * 2) - (gapX * (visibleTabs - 1))) / visibleTabs)
+
+	Dim curX As Int = padX
+	For i = 0 To lst3DYears.Size - 1
+		Dim yr As String = lst3DYears.Get(i)
+		Dim btnYr As Button
+		btnYr.Initialize("btn3DYear")
+		btnYr.Tag = yr
+		btnYr.Text = yr
+		btnYr.TextSize = 10
+		btnYr.Typeface = Typeface.DEFAULT_BOLD
+		hPanel.AddView(btnYr, curX, tabTop, tabW, tabH)
+		lst3DYearBtns.Add(btnYr)
+		curX = curX + tabW + gapX
+	Next
+
+	hPanel.Width = Max(BarW, curX - gapX + padX)
+	hPanel.Height = BarH
+End Sub
+
+Sub Update3DYearTabStyles
+	If lst3DYearBtns.IsInitialized Then
+		For i = 0 To lst3DYearBtns.Size - 1
+			Dim b As Button = lst3DYearBtns.Get(i)
+			SetYearButtonStyle(b, ("" & b.Tag) = sSelected3DYear)
+		Next
+	End If
+	If lbl3DCalPopupTitle.IsInitialized Then
+		If sSelected3DYear <> "" Then
+			lbl3DCalPopupTitle.Text = "3D Calendar (" & sSelected3DYear & ")"
+		Else
+			lbl3DCalPopupTitle.Text = "3D Calendar"
+		End If
+	End If
+End Sub
+
+Sub SetYearButtonStyle(Btn As Button, Active As Boolean)
+	If Active Then
+		Btn.Background = MakeCardDrawable(Colors.RGB(245, 166, 35), 4dip)
+		Btn.TextColor = Colors.White
+	Else
+		Btn.Background = MakeCardDrawable(Colors.RGB(11, 52, 77), 4dip)
+		Btn.TextColor = Colors.White
+	End If
+End Sub
+
+Sub Show3DCalendarPopup
+	pnl3DCalPopupOverlay.BringToFront
+	pnl3DCalPopupOverlay.Visible = True
+
+	If lst3DYears.IsInitialized And lst3DYears.Size > 0 Then
+		If sSelected3DYear = "" Or lst3DYears.IndexOf(sSelected3DYear) = -1 Then
+			sSelected3DYear = lst3DYears.Get(0)
+		End If
+		Update3DYearTabStyles
+		Select3DYear(sSelected3DYear)
+	Else
+		Render3DCalendarLoading("နှစ်စာရင်း ဆွဲယူနေပါသည်...")
+	End If
+
+	Fetch3DCalendarYearList
+End Sub
+
+Sub Hide3DCalendarPopup
+	pnl3DCalPopupOverlay.Visible = False
+End Sub
+
+Sub Fetch3DCalendarYearList
+	If URL_3D_CALENDAR_YEARS.Trim = "" Then
+		If bApiConfigLoaded = False Then FetchApiConfig
+		Render3DCalendarLoading("years link မရရှိသေးပါ။")
+		Return
+	End If
+	Dim url As String = URL_3D_CALENDAR_YEARS & "?t=" & DateTime.Now
+	Dim j As HttpJob
+	j.Initialize("Job3DYearList", Me)
+	j.Download(url)
+End Sub
+
+Sub Parse3DCalendarYearList(RawText As String)
+	Try
+		Dim trimmed As String = RawText.Trim
+		Dim newYears As List
+		newYears.Initialize
+
+		If trimmed.StartsWith("[") Then
+			Dim pArr As JSONParser
+			pArr.Initialize(trimmed)
+			Dim arr As List = pArr.NextArray
+			For i = 0 To arr.Size - 1
+				Dim item As Object = arr.Get(i)
+				If item Is Map Then
+					Dim yStr As String = GetFirstAvailableVal(item, Array As String("Year", "year", "Value", "value"))
+					If yStr <> "--" And newYears.IndexOf(yStr) = -1 Then newYears.Add(yStr)
+				Else
+					Dim sYr As String = ("" & item).Trim
+					If sYr <> "" And newYears.IndexOf(sYr) = -1 Then newYears.Add(sYr)
+				End If
+			Next
+		Else If trimmed.StartsWith("{") Then
+			Dim pObj As JSONParser
+			pObj.Initialize(trimmed)
+			Dim mObj As Map = pObj.NextObject
+			Dim srcList As List
+			If mObj.ContainsKey("years") And (mObj.Get("years") Is List) Then
+				srcList = mObj.Get("years")
+			Else If mObj.ContainsKey("data") And (mObj.Get("data") Is List) Then
+				srcList = mObj.Get("data")
+			End If
+			If srcList.IsInitialized Then
+				For i = 0 To srcList.Size - 1
+					Dim it As Object = srcList.Get(i)
+					If it Is Map Then
+						Dim yVal As String = GetFirstAvailableVal(it, Array As String("Year", "year", "Value", "value"))
+						If yVal <> "--" And newYears.IndexOf(yVal) = -1 Then newYears.Add(yVal)
+					Else
+						Dim strYr As String = ("" & it).Trim
+						If strYr <> "" And newYears.IndexOf(strYr) = -1 Then newYears.Add(strYr)
+					End If
+				Next
+			End If
+		End If
+
+		If newYears.Size > 0 Then
+			lst3DYears = newYears
+			Build3DYearButtons(pnl3DCalPopupBox.Width, 52dip)
+
+			If sSelected3DYear = "" Or lst3DYears.IndexOf(sSelected3DYear) = -1 Then
+				sSelected3DYear = lst3DYears.Get(0)
+			End If
+			Update3DYearTabStyles
+			If pnl3DCalPopupOverlay.IsInitialized And pnl3DCalPopupOverlay.Visible Then
+				Select3DYear(sSelected3DYear)
+			End If
+		Else
+			Render3DCalendarLoading("years.json ထဲတွင် နှစ်စာရင်း မတွေ့ပါ။")
+		End If
+	Catch
+		Render3DCalendarLoading("years.json Parse Error: " & LastException.Message)
+	End Try
+End Sub
+
+Sub btn3DYear_Click
+	Dim senderBtn As Button = Sender
+	If senderBtn.IsInitialized And senderBtn.Tag <> Null Then
+		Select3DYear("" & senderBtn.Tag)
+	End If
+End Sub
+
+Sub Select3DYear(YearStr As String)
+	sSelected3DYear = YearStr
+	Update3DYearTabStyles
+	Render3DCalendarLoading("Loading " & YearStr & "...")
+	Fetch3DCalendarYear(YearStr)
+End Sub
+
+Sub Fetch3DCalendarYear(YearStr As String)
+	Dim url As String = ""
+
+	If lst3DYears.IsInitialized And lst3DYears.Size > 0 And YearStr = ("" & lst3DYears.Get(0)) Then
+		If URL_3D_HISTORY.Trim = "" Then
+			If bApiConfigLoaded = False Then FetchApiConfig
+			Render3DCalendarLoading("3D history link မရရှိသေးပါ။")
+			Return
+		End If
+		Dim sep As String = "?"
+		If URL_3D_HISTORY.Contains("?") Then sep = "&"
+		url = URL_3D_HISTORY & sep & "t=" & DateTime.Now
+	Else
+		If URL_3D_CALENDAR_BASE.Trim = "" Then
+			If bApiConfigLoaded = False Then FetchApiConfig
+			Render3DCalendarLoading("3D calendar base link မရရှိသေးပါ။")
+			Return
+		End If
+		url = URL_3D_CALENDAR_BASE & YearStr & ".json?t=" & DateTime.Now
+	End If
+
+	Dim j As HttpJob
+	j.Initialize("Job3DCalendar", Me)
+	j.Tag = YearStr
+	j.Download(url)
+End Sub
+
+Sub Parse3DCalendarYear(YearStr As String, RawText As String)
+	Try
+		Dim trimmed As String = RawText.Trim
+		Dim rows As List
+		rows.Initialize
+
+		If trimmed.StartsWith("[") Then
+			Dim pArr As JSONParser
+			pArr.Initialize(trimmed)
+			rows = pArr.NextArray
+		Else If trimmed.StartsWith("{") Then
+			Dim pObj As JSONParser
+			pObj.Initialize(trimmed)
+			Dim mObj As Map = pObj.NextObject
+			If mObj.ContainsKey("data") And (mObj.Get("data") Is List) Then
+				rows = mObj.Get("data")
+			End If
+		End If
+
+		If YearStr = sSelected3DYear And pnl3DCalPopupOverlay.IsInitialized And pnl3DCalPopupOverlay.Visible Then
+			Render3DCalendarList(rows)
+		End If
+	Catch
+		If YearStr = sSelected3DYear Then
+			Render3DCalendarLoading("JSON Parse Error: " & LastException.Message)
+		End If
+	End Try
+End Sub
+
+Sub Render3DCalendarLoading(Msg As String)
+	Dim inner As Panel = sv3DCalendar.Panel
+	inner.RemoveAllViews
+
+	Dim lblMsg As Label
+	lblMsg.Initialize("")
+	lblMsg.Text = Msg
+	lblMsg.TextColor = Colors.RGB(75, 85, 99)
+	lblMsg.TextSize = 10
+	lblMsg.Gravity = Gravity.CENTER
+	inner.AddView(lblMsg, 12dip, 24dip, sv3DCalendar.Width - 24dip, 50dip)
+	sv3DCalendar.Panel.Height = Max(sv3DCalendar.Height, 100dip)
+	sv3DCalendar.ScrollPosition = 0
+End Sub
+
+Sub Render3DCalendarList(Rows As List)
+	Dim inner As Panel = sv3DCalendar.Panel
+	inner.RemoveAllViews
+
+	Dim w As Int = sv3DCalendar.Width
+	Dim rowH As Int = 46dip
+	Dim padX As Int = 16dip
+	Dim count As Int = 0
+
+	If Rows.IsInitialized And Rows.Size > 0 Then
+		For i = 0 To Rows.Size - 1
+			Dim obj As Object = Rows.Get(i)
+			If obj Is Map Then
+				Dim m As Map = obj
+				Dim dStr As String = GetFirstAvailableVal(m, Array As String("Date", "date", "Day", "day"))
+				Dim vStr As String = GetFirstAvailableVal(m, Array As String("Value", "value", "3D", "Result", "result"))
+
+				Dim rowPnl As Panel
+				rowPnl.Initialize("")
+				rowPnl.Color = Colors.White
+				inner.AddView(rowPnl, 0, count * rowH, w, rowH)
+
+				Dim lblD As Label
+				lblD.Initialize("")
+				lblD.Text = dStr
+				lblD.TextColor = Colors.RGB(31, 41, 55)
+				lblD.TextSize = 9.5
+				lblD.Gravity = Gravity.CENTER_VERTICAL
+				rowPnl.AddView(lblD, padX, 0, (w * 0.62) - padX, rowH)
+
+				Dim lblV As Label
+				lblV.Initialize("")
+				lblV.Text = vStr
+				lblV.TextColor = Colors.RGB(31, 41, 55)
+				lblV.TextSize = 10.5
+				lblV.Typeface = Typeface.DEFAULT_BOLD
+				lblV.Gravity = Bit.Or(Gravity.CENTER_VERTICAL, Gravity.RIGHT)
+				rowPnl.AddView(lblV, w * 0.62, 0, (w * 0.38) - padX, rowH)
+
+				Dim divLine As Panel
+				divLine.Initialize("")
+				divLine.Color = Colors.RGB(229, 231, 235)
+				rowPnl.AddView(divLine, padX, rowH - 1dip, w - (padX * 2), 1dip)
+
+				count = count + 1
+			End If
+		Next
+	End If
+
+	If count = 0 Then
+		Render3DCalendarLoading(sSelected3DYear & " အတွက် မှတ်တမ်း မရှိပါ။")
+	Else
+		sv3DCalendar.Panel.Height = Max(sv3DCalendar.Height, count * rowH)
+		sv3DCalendar.ScrollPosition = 0
+	End If
+End Sub
+
+Sub DrawCalendarIcon(TargetPnl As Panel)
+	If TargetPnl.IsInitialized = False Or TargetPnl.Width <= 0 Or TargetPnl.Height <= 0 Then Return
+
+	Dim w As Int = TargetPnl.Width
+	Dim h As Int = TargetPnl.Height
+	Dim bmp As Bitmap
+	bmp.InitializeMutable(w, h)
+
+	Dim cvs As Canvas
+	cvs.Initialize2(bmp)
+	cvs.DrawColor(Colors.RGB(11, 52, 77))
+
+	Dim strokeW As Float = Max(2dip, 2.2dip)
+	Dim colWhite As Int = Colors.White
+
+	Dim leftX As Float = 6dip
+	Dim topY As Float = 8dip
+	Dim rightX As Float = w - 6dip
+	Dim botY As Float = h - 5dip
+	Dim rad As Float = 4dip
+
+	Dim rOuter As Rect
+	rOuter.Initialize(leftX, topY, rightX, botY)
+	Dim cdBox As ColorDrawable
+	cdBox.Initialize2(Colors.Transparent, rad, strokeW, colWhite)
+	cvs.DrawDrawable(cdBox, rOuter)
+
+	Dim pin1X As Float = leftX + ((rightX - leftX) * 0.28)
+	Dim pin2X As Float = leftX + ((rightX - leftX) * 0.72)
+	cvs.DrawLine(pin1X, topY - 4dip, pin1X, topY + 3dip, colWhite, strokeW)
+	cvs.DrawLine(pin2X, topY - 4dip, pin2X, topY + 3dip, colWhite, strokeW)
+
+	Dim lineY As Float = topY + 9dip
+	cvs.DrawLine(leftX + 1dip, lineY, rightX - 1dip, lineY, colWhite, strokeW)
+
+	Dim gridTop As Float = lineY + ((botY - lineY) * 0.34)
+	Dim gridBot As Float = lineY + ((botY - lineY) * 0.72)
+	Dim c1 As Float = leftX + ((rightX - leftX) * 0.28)
+	Dim c2 As Float = leftX + ((rightX - leftX) * 0.50)
+	Dim c3 As Float = leftX + ((rightX - leftX) * 0.72)
+	Dim dotR As Float = Max(1.6dip, 1.8dip)
+
+	cvs.DrawCircle(c1, gridTop, dotR, colWhite, True, 0)
+	cvs.DrawCircle(c2, gridTop, dotR, colWhite, True, 0)
+	cvs.DrawCircle(c3, gridTop, dotR, colWhite, True, 0)
+
+	cvs.DrawCircle(c1, gridBot, dotR, colWhite, True, 0)
+	cvs.DrawCircle(c2, gridBot, dotR, colWhite, True, 0)
+	cvs.DrawCircle(c3, gridBot, dotR, colWhite, True, 0)
+
+	TargetPnl.SetBackgroundImage(bmp)
+End Sub
+
+Sub RenderSetValueBitmaps
+	Dim animate1200 As Boolean = (bIsClosed = False And bIsOpen2 = False)
+	Dim animate430 As Boolean = (bIsClosed = False And bIsOpen1 = False)
+
+	Dim valueDelay1200 As Float = (s1200Text.Length * 0.045) + 0.1
+	Dim valueDelay430 As Float = (s430Text.Length * 0.045) + 0.1
+
+	DrawRainbowSetValuePanel(pnlSet1200Val, s1200Text, fCurrentSweepPos, animate1200, 0)
+	DrawRainbowSetValuePanel(pnlVal1200Val, v1200Text, fCurrentSweepPos, animate1200, valueDelay1200)
+	DrawRainbowSetValuePanel(pnlSet430Val, s430Text, fCurrentSweepPos, animate430, 0)
+	DrawRainbowSetValuePanel(pnlVal430Val, v430Text, fCurrentSweepPos, animate430, valueDelay430)
+End Sub
+
+Sub DrawRainbowSetValuePanel(Pnl As Panel, Txt As String, SweepPos As Float, EnableSweep As Boolean, WaveDelayStart As Float)
+	If Pnl.IsInitialized = False Or Pnl.Width <= 0 Or Pnl.Height <= 0 Then Return
+
+	Dim w As Int = Pnl.Width
+	Dim h As Int = Pnl.Height
+	Dim bmp As Bitmap
+	bmp.InitializeMutable(w, h)
+
+	Dim cvs As Canvas
+	cvs.Initialize2(bmp)
+	cvs.DrawColor(Colors.Transparent)
+
+	If Txt = "" Then Txt = "--"
+
+	Dim scale As Float = GetDeviceLayoutValues.Scale
+	Dim tf As Typeface = Typeface.DEFAULT_BOLD
+	Dim fntSizePx As Float = 3.5 * scale
+
+	Dim maxW As Float = w - 4dip
+	Dim totalW As Float = cvs.MeasureStringWidth(Txt, tf, fntSizePx)
+	If totalW > maxW And totalW > 0 Then
+		fntSizePx = fntSizePx * (maxW / totalW)
+		totalW = cvs.MeasureStringWidth(Txt, tf, fntSizePx)
+	End If
+
+	Dim startX As Float = (w - totalW) / 2
+	Dim baseY As Float = (h * 0.5) + (fntSizePx * 0.35)
+
+	Dim isJumpingSweep As Boolean = (EnableSweep And bIsClosed = False And tmrSweep.IsInitialized And tmrSweep.Enabled)
+	Dim sweepCenter As Float = -0.2 + ((1.0 - SweepPos) * 1.4)
+	Dim bandWidth As Float = 0.42
+
+	Dim waveElapsed As Float = iSweepStep * 0.03
+	Dim curX As Float = startX
+	For i = 0 To Txt.Length - 1
+		Dim ch As String = Txt.CharAt(i)
+		Dim chW As Float = cvs.MeasureStringWidth(ch, tf, fntSizePx)
+		Dim col As Int = Colors.White
+		Dim charY As Float = baseY
+
+		If isJumpingSweep Then
+			Dim charCenterX As Float = curX + (chW / 2)
+			Dim normX As Float = 0.5
+			If totalW > 0 Then normX = (charCenterX - startX) / totalW
+
+			Dim dist As Float = Abs(normX - sweepCenter)
+			If dist <= bandWidth Then
+				Dim localT As Float = Max(0, Min(1, (normX - (sweepCenter - bandWidth)) / (bandWidth * 2)))
+				col = HueToColor((localT * 300) + (i * 35), 0.92, 0.96)
+			End If
+		End If
+
+		Dim waveT As Float = waveElapsed - (WaveDelayStart + (i * 0.045))
+		If isJumpingSweep And waveT >= 0 And waveT <= 0.65 Then
+			Dim p As Float = waveT / 0.65
+			Dim lift As Float = 0
+			Dim hue As Float = 0
+			Dim sat As Float = 0
+
+			If p <= 0.18 Then
+				lift = -6 * (p / 0.18)
+				hue = 0
+				sat = 0.72 * (p / 0.18)
+			Else If p <= 0.36 Then
+				Dim q2 As Float = (p - 0.18) / 0.18
+				lift = -6 + (-2 * q2)
+				hue = 48 * q2
+				sat = 0.72
+			Else If p <= 0.54 Then
+				Dim q3 As Float = (p - 0.36) / 0.18
+				lift = -8 + (2 * q3)
+				hue = 48 + (47 * q3)
+				sat = 0.72
+			Else If p <= 0.72 Then
+				Dim q4 As Float = (p - 0.54) / 0.18
+				lift = -6 + (3 * q4)
+				hue = 95 + (100 * q4)
+				sat = 0.72
+			Else If p <= 0.88 Then
+				Dim q5 As Float = (p - 0.72) / 0.16
+				lift = -3 + (4 * q5)
+				hue = 195 + (80 * q5)
+				sat = 0.72
+			Else
+				Dim q6 As Float = (p - 0.88) / 0.12
+				lift = 1 - q6
+				hue = 275
+				sat = 0.72 * (1 - q6)
+			End If
+
+			charY = baseY + (lift * scale)
+			col = HueToColor(hue, sat, 1.0)
+		End If
+
+		cvs.DrawText(ch, curX, charY, tf, fntSizePx, col, "LEFT")
+		curX = curX + chW
+	Next
+
+	Pnl.SetBackgroundImage(bmp)
+End Sub
+
+Sub StartLiveSweepAnimation
+	If bIsClosed Then
+		ResetLiveToBase
+		Return
+	End If
+	iSweepStep = 0
+	tmrSweep.Enabled = True
+End Sub
+
+Sub ResetLiveToBase
+	tmrSweep.Enabled = False
+	iSweepStep = 0
+	fCurrentSweepPos = 1.0
+	pnlLiveCanvas.Top = iLiveBaseTop
+	lblLiveNum.Top = iLiveBaseTop
+	If pnlSet1200Val.IsInitialized Then pnlSet1200Val.Top = iSvValBaseTop
+	If pnlVal1200Val.IsInitialized Then pnlVal1200Val.Top = iSvValBaseTop
+	If pnlSet430Val.IsInitialized Then pnlSet430Val.Top = iSvValBaseTop
+	If pnlVal430Val.IsInitialized Then pnlVal430Val.Top = iSvValBaseTop
+	DrawTitleRainbow(1.0)
+	DrawLiveFrame(0, 1.0)
+	RenderSetValueBitmaps
+End Sub
+
+Sub tmrSweep_Tick
+	If bIsClosed Then
+		ResetLiveToBase
+		Return
+	End If
+
+	iSweepStep = iSweepStep + 1
+	If iSweepStep > iSweepTotalSteps Then
+		ResetLiveToBase
+		Return
+	End If
+
+	Dim t As Float = iSweepStep / iSweepTotalSteps
+	Dim ease As Float = t * t * (3 - (2 * t))
+	fCurrentSweepPos = 1.0 - ease
+
+	Dim jumpFactor As Float = Sin(t * 3.14159265)
+	Dim jumpOffset As Int = Round(jumpFactor * 4dip)
+
+	pnlLiveCanvas.Top = iLiveBaseTop - jumpOffset
+	lblLiveNum.Top = iLiveBaseTop - jumpOffset
+
+	DrawTitleRainbow(fCurrentSweepPos)
+	DrawLiveFrame(jumpFactor, fCurrentSweepPos)
+	RenderSetValueBitmaps
+End Sub
+
+Sub DrawLiveFrame(JumpFactor As Float, SweepPos As Float)
+	If pnlLiveCanvas.IsInitialized = False Or lblLiveNum.IsInitialized = False Then Return
+	If pnlLiveCanvas.Width <= 0 Or pnlLiveCanvas.Height <= 0 Then Return
+
+	Dim w As Int = pnlLiveCanvas.Width
+	Dim h As Int = pnlLiveCanvas.Height
+	Dim bmp As Bitmap
+	bmp.InitializeMutable(w, h)
+
+	Dim cvs As Canvas
+	cvs.Initialize2(bmp)
+	cvs.DrawColor(Colors.White)
+
+	Dim txt As String = lblLiveNum.Text
+	If txt = "" Then txt = "--"
+
+	Dim scale As Float = GetDeviceLayoutValues.Scale
+	Dim maxSp As Float = 29
+	Dim baseSp As Float = Min(maxSp, lblLiveNum.TextSize)
+	Dim curSp As Float = baseSp * (1.0 + (JumpFactor * 0.03))
+	Dim fntSizePx As Float = Round(curSp * scale)
+	Dim tf As Typeface = lblLiveNum.Typeface
+
+	Dim totalW As Float = cvs.MeasureStringWidth(txt, tf, fntSizePx)
+	Do While totalW > (w - 10dip) And (fntSizePx / scale) > 12
+		fntSizePx = fntSizePx - Round(2 * scale)
+		totalW = cvs.MeasureStringWidth(txt, tf, fntSizePx)
+	Loop
+
+	Dim startX As Float = Round((w - totalW) / 2)
+	Dim minBaseline As Float = fntSizePx + (4 * scale)
+	Dim maxBaseline As Float = h - (2 * scale)
+	Dim idealBaseline As Float = (h * 0.72) + (fntSizePx * 0.30)
+	Dim baseY As Float = Round(Max(minBaseline, Min(maxBaseline, idealBaseline)))
+
+	Dim sweepCenter As Float = -0.2 + ((1.0 - SweepPos) * 1.4)
+	Dim bandWidth As Float = 0.42
+
+	Dim curX As Float = startX
+	For i = 0 To txt.Length - 1
+		Dim ch As String = txt.CharAt(i)
+		Dim chW As Float = cvs.MeasureStringWidth(ch, tf, fntSizePx)
+
+		Dim charCenterX As Float = curX + (chW / 2)
+		Dim normX As Float = 0.5
+		If totalW > 0 Then normX = (charCenterX - startX) / totalW
+
+		Dim dist As Float = Abs(normX - sweepCenter)
+		Dim col As Int = Colors.RGB(158, 127, 30)
+
+		If dist <= bandWidth Then
+			Dim localT As Float = Max(0, Min(1, (normX - (sweepCenter - bandWidth)) / (bandWidth * 2)))
+			col = HueToColor((localT * 300) + (i * 35), 0.92, 0.88)
+		End If
+
+		cvs.DrawText(ch, Round(curX), baseY, tf, fntSizePx, col, "LEFT")
+		curX = curX + chW
+	Next
+
+	pnlLiveCanvas.SetBackgroundImage(bmp)
+End Sub
+
+Sub HueToColor(Hue As Float, Sat As Float, Val As Float) As Int
+	Dim h As Float = Hue Mod 360
+	If h < 0 Then h = h + 360
+
+	Dim c As Float = Val * Sat
+	Dim x As Float = c * (1 - Abs(((h / 60) Mod 2) - 1))
+	Dim m As Float = Val - c
+
+	Dim r1 As Float = 0
+	Dim g1 As Float = 0
+	Dim b1 As Float = 0
+
+	If h < 60 Then
+		r1 = c : g1 = x : b1 = 0
+	Else If h < 120 Then
+		r1 = x : g1 = c : b1 = 0
+	Else If h < 180 Then
+		r1 = 0 : g1 = c : b1 = x
+	Else If h < 240 Then
+		r1 = 0 : g1 = x : b1 = c
+	Else If h < 300 Then
+		r1 = x : g1 = 0 : b1 = c
+	Else
+		r1 = c : g1 = 0 : b1 = x
+	End If
+	
+	Dim r As Int = Min(255, Max(0, Round((r1 + m) * 255)))
+	Dim g As Int = Min(255, Max(0, Round((g1 + m) * 255)))
+	Dim b As Int = Min(255, Max(0, Round((b1 + m) * 255)))
+	
+	Return Colors.RGB(r, g, b)
+End Sub
+
+Sub tmrLive_Tick
+	If bApiConfigLoaded = False Then
+		FetchApiConfig
+		Return
+	End If
+	FetchLive2D
+	If lblNum3D.Text = "--" Then Fetch3DData
+End Sub
+
+Sub tmr3D_Tick
+	If bApiConfigLoaded = False Or URL_3D_HISTORY.Trim = "" Then Return
+
+	Dim nowTicks As Long = DateTime.Now
+	Dim dow As Int = DateTime.GetDayOfWeek(nowTicks) ' 1 = Sunday, 7 = Saturday
+	Dim hr As Int = DateTime.GetHour(nowTicks)       ' 24-hour format (15 = 3:00 PM)
+
+	' Weekend (စနေ/တနင်္ဂနွေ) မဟုတ်ဘဲ ညနေ 3:00 PM မှ 3:59 PM (15:00 - 15:59) အတွင်းသာ 5 second တစ်ခါ fetch လုပ်မည်
+	If dow <> 1 And dow <> 7 And hr = 15 Then
+		Fetch3DData
+	End If
+End Sub
+
+Sub FetchLive2D
+	If URL_LIVE_2D.Trim = "" Then Return
+	Dim url As String = URL_LIVE_2D & "?t=" & DateTime.Now
+	Dim j As HttpJob
+	j.Initialize("JobLive2D", Me)
+	j.Download(url)
+End Sub
+
+Sub Fetch2DHistory
+	If URL_2D_HISTORY.Trim = "" Then
+		If bApiConfigLoaded = False Then FetchApiConfig
+		Return
+	End If
+	Dim sep As String = "?"
+	If URL_2D_HISTORY.Contains("?") Then sep = "&"
+	Dim url2D As String = URL_2D_HISTORY & sep & "t=" & DateTime.Now
+	Dim j2 As HttpJob
+	j2.Initialize("Job2DHistory", Me)
+	j2.Download(url2D)
+End Sub
+
+Sub Fetch3DData
+	If URL_3D_HISTORY.Trim = "" Then Return
+	Dim url3D As String = URL_3D_HISTORY & "?t=" & DateTime.Now
+	Dim j3 As HttpJob
+	j3.Initialize("Job3D", Me)
+	j3.Download(url3D)
+End Sub
+
+Sub JobDone (Job As HttpJob)
+	If Job.Success Then
+		If bNoInternetShown Then HideNoInternetPopup
+
+		If Job.JobName = "JobApiConfig" Then
+			ParseApiConfig(Job.GetString)
+			FetchLive2D
+			Fetch3DData
+
+		Else If Job.JobName = "JobLive2D" Then
+			ParseLive2D(Job.GetString)
+
+		Else If Job.JobName = "Job2DHistory" Then
+			Parse2DHistory(Job.GetString)
+
+		Else If Job.JobName = "Job3D" Then
+			Parse3DData(Job.GetString)
+
+		Else If Job.JobName = "Job3DYearList" Then
+			Parse3DCalendarYearList(Job.GetString)
+
+		Else If Job.JobName = "Job3DCalendar" Then
+			Dim yr As String = "" & Job.Tag
+			Parse3DCalendarYear(yr, Job.GetString)
+
+		Else If Job.JobName = "JobHolidays" Then
+			ParseHolidaysJson(Job.GetString)
+
+		Else If Job.JobName = "JobLottery" Then
+			Dim lotKey As String = "" & Job.Tag
+			ParseLotteryJson(lotKey, Job.GetString)
+		End If
+	Else
+		Dim errLower As String = Job.ErrorMessage.ToLowerCase
+		If errLower.Contains("unable to resolve host") Or _
+		   errLower.Contains("failed to connect") Or _
+		   errLower.Contains("network is unreachable") Or _
+		   errLower.Contains("no address associated") Or _
+		   errLower.Contains("timeout") Or _
+		   errLower.Contains("socket") Or _
+		   errLower.Contains("connect") Then
+			ShowNoInternetPopup
+		Else
+			If Job.JobName = "JobApiConfig" Then
+				ToastMessageShow("API Config Error: " & Job.ErrorMessage, False)
+
+			Else If Job.JobName = "Job2DHistory" Then
+				ToastMessageShow("2D History Error: " & Job.ErrorMessage, False)
+
+			Else If Job.JobName = "Job3D" Then
+				ToastMessageShow("3D Fetch Error: " & Job.ErrorMessage, False)
+
+			Else If Job.JobName = "Job3DYearList" Then
+				If lst3DYears.Size = 0 Then
+					Render3DCalendarLoading("နှစ်စာရင်း မရရှိပါ။")
+				End If
+
+			Else If Job.JobName = "Job3DCalendar" Then
+				Dim yrErr As String = "" & Job.Tag
+				If yrErr = sSelected3DYear Then
+					Render3DCalendarLoading(yrErr & " မှတ်တမ်း မရရှိပါ။")
+				End If
+
+			Else If Job.JobName = "JobHolidays" Then
+				If pnlHolidaysPopupOverlay.IsInitialized And pnlHolidaysPopupOverlay.Visible Then
+					RenderHolidaysMessage("Holidays ဖိုင် မရရှိပါ။")
+				End If
+
+			Else If Job.JobName = "JobLottery" Then
+				If pnlLotPopupOverlay.IsInitialized And pnlLotPopupOverlay.Visible Then
+					RenderLotteryMessage("ဒေတာ ဆွဲယူ၍ မရပါ။ ပြန်လည်ကြိုးစားပါ။")
+				End If
+			End If
+		End If
+	End If
+
+	Job.Release
+End Sub
+
+Sub ParseLive2D(RawText As String)
+	Try
+		Dim parser As JSONParser
+		parser.Initialize(RawText)
+		Dim data As Map = parser.NextObject
+
+		Dim status As String = GetMapVal(data, "Status").ToUpperCase
+		bIsClosed = (status = "CLOSED")
+		bIsOpen1 = (status = "OPEN(1)")
+		bIsOpen2 = (status = "OPEN(2)")
+
+		UpdateStatusIconDisplay
+
+		Dim prevNum As String = lblLiveNum.Text
+		Dim newNum As String = GetMapVal(data, "Live")
+
+		If (lstHolidays.IsInitialized = False Or lstHolidays.Size = 0) And URL_SET_HOLIDAYS.Trim <> "" Then
+			FetchHolidaysJson
+		End If
+
+		lblLiveNum.Text = newNum
+		UpdateHolidayBannerDisplay
+
+		Dim updStr As String = GetMapVal(data, "Updated")
+		If updStr.ToLowerCase.StartsWith("updated:") Then
+			updStr = updStr.SubString(8).Trim
+		End If
+		If updStr = "" Then updStr = "--"
+		lblUpdatedTime.Text = updStr
+
+		If data.ContainsKey("T1200") Then lblBadge1200.Text = GetMapVal(data, "T1200")
+		lblNum1200.Text = GetMapVal(data, "R1200")
+		s1200Text = GetMapVal(data, "S1200")
+		v1200Text = GetMapVal(data, "V1200")
+
+		If data.ContainsKey("T430") Then lblBadge430.Text = GetMapVal(data, "T430")
+		lblNum430.Text = GetMapVal(data, "R430")
+		s430Text = GetMapVal(data, "S430")
+		v430Text = GetMapVal(data, "V430")
+
+		If data.ContainsKey("T930") Then lblBadge930.Text = GetMapVal(data, "T930")
+		lblModern930.Text = GetMapVal(data, "M930")
+		lblInternet930.Text = GetMapVal(data, "I930")
+
+		If data.ContainsKey("T200") Then lblBadge200.Text = GetMapVal(data, "T200")
+		lblModern200.Text = GetMapVal(data, "M200")
+		lblInternet200.Text = GetMapVal(data, "I200")
+
+		lblNumTW1.Text = GetFirstAvailableVal(data, Array As String("R1206", "R1203", "TW1203", "TW1"))
+
+		' 12:01 PM Noti
+		Dim r1200 As String = GetMapVal(data, "R1200")
+		If r1200 <> "--" And r1200 <> sLastNoti1200 Then
+			If sLastNoti1200 <> "" Then
+				ShowResultNoti(101, "2D 12:01 PM Result", "12:01 PM ထွက်ဂဏန်း: " & r1200)
+			End If
+			sLastNoti1200 = r1200
+		End If
+
+		' 4:30 PM Noti
+		Dim r430 As String = GetMapVal(data, "R430")
+		If r430 <> "--" And r430 <> sLastNoti430 Then
+			If sLastNoti430 <> "" Then
+				ShowResultNoti(102, "2D 04:30 PM Result", "04:30 PM ထွက်ဂဏန်း: " & r430)
+			End If
+			sLastNoti430 = r430
+		End If
+
+		If newNum <> prevNum Or tmrSweep.Enabled = False Then
+			StartLiveSweepAnimation
+		Else
+			RenderSetValueBitmaps
+		End If
+	Catch
+		ToastMessageShow("2D Parse Error: " & LastException.Message, False)
+	End Try
+End Sub
+
+Sub Parse2DHistory(RawText As String)
+	Try
+		If pnl2DPopupOverlay.IsInitialized = False Or pnl2DPopupOverlay.Visible = False Then
+			lst2DHistory.Initialize
+			Return
+		End If
+
+		Dim trimmed As String = RawText.Trim
+		lst2DHistory.Initialize
+
+		If trimmed.StartsWith("[") Then
+			Dim parserArr As JSONParser
+			parserArr.Initialize(trimmed)
+			lst2DHistory = parserArr.NextArray
+		Else If trimmed.StartsWith("{") Then
+			Dim parserObj As JSONParser
+			parserObj.Initialize(trimmed)
+			Dim mObj As Map = parserObj.NextObject
+			If mObj.ContainsKey("data") And (mObj.Get("data") Is List) Then
+				lst2DHistory = mObj.Get("data")
+			End If
+		End If
+
+		Render2DHistoryPopupList
+	Catch
+		ToastMessageShow("2D History Parse Error: " & LastException.Message, False)
+	End Try
+End Sub
+
+Sub Parse3DData(RawText As String)
+	Try
+		Dim trimmed As String = RawText.Trim
+		lst3DHistory.Initialize
+
+		If trimmed.StartsWith("[") Then
+			Dim parserArr As JSONParser
+			parserArr.Initialize(trimmed)
+			Dim arr As List = parserArr.NextArray
+			lst3DHistory = arr
+			If arr.Size > 0 Then
+				Dim mArr As Map = arr.Get(0)
+				lblNum3D.Text = GetMapVal(mArr, "Value")
+				lblDate3D.Text = GetMapVal(mArr, "Date")
+			End If
+		Else If trimmed.StartsWith("{") Then
+			Dim parserObj As JSONParser
+			parserObj.Initialize(trimmed)
+			Dim mObj As Map = parserObj.NextObject
+			If mObj.ContainsKey("data") Then
+				Dim dList As List = mObj.Get("data")
+				lst3DHistory = dList
+				If dList.Size > 0 Then
+					Dim mSub As Map = dList.Get(0)
+					lblNum3D.Text = GetMapVal(mSub, "Value")
+					lblDate3D.Text = GetMapVal(mSub, "Date")
+				End If
+			Else
+				lst3DHistory.Add(mObj)
+				lblNum3D.Text = GetMapVal(mObj, "Value")
+				lblDate3D.Text = GetMapVal(mObj, "Date")
+			End If
+		End If
+
+		' 3D New Result Noti
+		Dim cur3D As String = lblNum3D.Text.Trim
+		Dim cur3DDate As String = lblDate3D.Text.Trim
+		If cur3D <> "--" And cur3D <> sLastNoti3D Then
+			If sLastNoti3D <> "" Then
+				ShowResultNoti(103, "3D Result Update", cur3DDate & " - 3D: " & cur3D)
+			End If
+			sLastNoti3D = cur3D
+		End If
+	Catch
+		ToastMessageShow("3D Parse Error: " & LastException.Message, False)
+	End Try
+End Sub
+
+Sub GetFirstAvailableVal(M As Map, Keys() As String) As String
+	If M = Null Or M.IsInitialized = False Then Return "--"
+	For Each k As String In Keys
+		If M.ContainsKey(k) Then
+			Dim v As String = GetMapVal(M, k)
+			If v <> "--" Then Return v
+		End If
+	Next
+	Return "--"
+End Sub
+
+Sub MakeCardDrawable(BgColor As Int, RadiusDip As Int) As ColorDrawable
+	Dim cd As ColorDrawable
+	cd.Initialize2(BgColor, RadiusDip, 0, Colors.Transparent)
+	Return cd
+End Sub
+
+Sub MakePillDrawable(BgColor As Int, RadiusDip As Int) As ColorDrawable
+	Dim cd As ColorDrawable
+	cd.Initialize2(BgColor, RadiusDip, 0, Colors.Transparent)
+	Return cd
+End Sub
+
+Sub MakeCornerBadgeDrawable(BgColor As Int, RadiusDip As Int) As BitmapDrawable
+	Dim w As Int = 102dip
+	Dim h As Int = 28dip
+	Dim bmp As Bitmap
+	bmp.InitializeMutable(w, h)
+	Dim cvs As Canvas
+	cvs.Initialize2(bmp)
+	cvs.DrawColor(Colors.Transparent)
+
+	Dim cd As ColorDrawable
+	cd.Initialize2(BgColor, RadiusDip, 0, Colors.Transparent)
+	Dim rFull As Rect
+	rFull.Initialize(0, 0, w, h)
+	cvs.DrawDrawable(cd, rFull)
+
+	Dim bd As BitmapDrawable
+	bd.Initialize(bmp)
+	Return bd
+End Sub
+
+Sub GetMapVal(M As Map, KeyName As String) As String
+	If M = Null Or M.IsInitialized = False Then Return "--"
+	If M.ContainsKey(KeyName) Then
+		Dim s As String = ("" & M.Get(KeyName)).Trim
+		If s = "" Or s = "??" Or s.ToLowerCase = "null" Then Return "--"
+		Return s
+	End If
+	Return "--"
+End Sub
+
+Sub btnGift_Click
+	HideMenuPopup
+	ShowGiftPopup
+End Sub
+
+Sub btnCloseGiftPopup_Click
+	HideGiftPopup
+End Sub
+
+Sub pnlGiftPopupOverlay_Click
+	HideGiftPopup
+End Sub
+
+Sub pnlGiftPopupBox_Click
+End Sub
+
+Sub btnMenu_Click
+	If pnlMenuPopupOverlay.IsInitialized And pnlMenuPopupOverlay.Visible Then
+		HideMenuPopup
+	Else
+		ShowMenuPopup
+	End If
+End Sub
+
+Sub pnlMenuPopupOverlay_Click
+	HideMenuPopup
+End Sub
+
+Sub pnlMenuPopupBox_Click
+End Sub
+
+Sub btnMenuPrivacy_Click
+	HideMenuPopup
+	OpenWebUrlInPopup("PrivacyPolicy", URL_PRIVACY_POLICY)
+End Sub
+
+Sub btnMenuSetHolidays_Click
+	HideMenuPopup
+	ShowHolidaysPopup
+End Sub
+
+Sub btnCloseHolidaysPopup_Click
+	HideHolidaysPopup
+End Sub
+
+Sub pnlHolidaysPopupOverlay_Click
+	HideHolidaysPopup
+End Sub
+
+Sub pnlHolidaysPopupBox_Click
+End Sub
+
+Sub pnlBtn2D_Click
+	HideMenuPopup
+	Show2DHistoryPopup
+End Sub
+
+Sub btnClose2DPopup_Click
+	Hide2DHistoryPopup
+End Sub
+
+Sub pnl2DPopupOverlay_Click
+	Hide2DHistoryPopup
+End Sub
+
+Sub pnl2DPopupBox_Click
+End Sub
+
+Sub pnlCenter3D_Click
+	HideMenuPopup
+End Sub
+
+Sub pnlBtn3D_Click
+	HideMenuPopup
+	Show3DCalendarPopup
+End Sub
+
+Sub btnClose3DCalPopup_Click
+	Hide3DCalendarPopup
+End Sub
+
+Sub pnl3DCalPopupOverlay_Click
+	Hide3DCalendarPopup
+End Sub
+
+Sub pnl3DCalPopupBox_Click
+End Sub
+
+Sub btnCloseLotPopup_Click
+	HideLotteryPopup
+End Sub
+
+Sub pnlLotPopupOverlay_Click
+	HideLotteryPopup
+End Sub
+
+Sub pnlLotPopupBox_Click
+End Sub
+
+Sub btnLotMyanmar_Click
+	HideMenuPopup
+	ShowLotteryPopup("myanmar", "မြန်မာအောင်ဘာလေ ထီပေါက်စဉ်", URL_LOTTERY_MYANMAR)
+End Sub
+
+Sub btnLotThai_Click
+	HideMenuPopup
+	ShowLotteryPopup("thai", "Thai Government Lottery", URL_LOTTERY_THAI)
+End Sub
+
+Sub btnLotSingapore_Click
+	HideMenuPopup
+	ShowLotteryPopup("singapore", "Singapore Sweep Results", URL_LOTTERY_SINGAPORE)
+End Sub
